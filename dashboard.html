@@ -939,23 +939,41 @@
       status.textContent = "Fetching live prices from vesta-hospitality.com...";
 
       try {
-        const resp = await fetch("/api/scrape", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            from_date: fromDate,
-            to_date: toDate,
-            guests,
-            location,
-          }),
+        const targets = location === "all" ? ["cairo", "el-gouna", "soma-bay", "dubai"] : [location];
+        const responses = await Promise.all(
+          targets.map(async (loc) => {
+            const resp = await fetch("/api/scrape", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                from_date: fromDate,
+                to_date: toDate,
+                guests,
+                location: loc,
+              }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+              throw new Error(data.error || `HTTP ${resp.status}`);
+            }
+            return data.rows || [];
+          })
+        );
+
+        const merged = responses.flat();
+        merged.sort((a, b) => {
+          const da = a.destination || "ZZZ";
+          const db = b.destination || "ZZZ";
+          if (da !== db) return da.localeCompare(db);
+          const pa = a.price_per_night ?? Infinity;
+          const pb = b.price_per_night ?? Infinity;
+          if (pa !== pb) return pa - pb;
+          return (a.name || "").localeCompare(b.name || "");
         });
-        const data = await resp.json();
-        if (!resp.ok || !data.ok) {
-          throw new Error(data.error || `HTTP ${resp.status}`);
-        }
-        initData(data.rows || []);
+
+        initData(merged);
         status.className = "scrape-status ok";
-        status.textContent = `Live update: ${data.count} apartments fetched just now`;
+        status.textContent = `Live update: ${merged.length} apartments fetched just now`;
       } catch (err) {
         status.className = "scrape-status err";
         const isFile = window.location.protocol === "file:";
