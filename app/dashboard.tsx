@@ -188,6 +188,9 @@ export default function Home() {
   const [copied, setCopied] = useState("");
   const [restriction, setRestriction] = useState<Restriction | null>(null);
   const [restrictionProperty, setRestrictionProperty] = useState("");
+  const [propQuery, setPropQuery] = useState("");
+  const [amountManual, setAmountManual] = useState(false);
+  const [amountHint, setAmountHint] = useState("");
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const dataRef = useRef<Data>(data);
   dataRef.current = data;
@@ -737,12 +740,74 @@ export default function Home() {
     setFormError("");
     setModal("property");
   };
+  function computeAutoAmount(
+    propId: string,
+    startDate: string,
+    endDate: string
+  ): { amount: string; hint: string } {
+    if (!propId || !startDate || !endDate || endDate <= startDate) {
+      return { amount: "", hint: "" };
+    }
+    const nights = Math.max(1, diff(startDate, endDate));
+    const prop = dataRef.current.properties.find((x) => x.id === propId);
+
+    // 1) Try PMS basePrice + rules if > 0
+    if (prop && (prop.basePrice ?? 0) > 0) {
+      let sum = 0;
+      for (let i = 0; i < nights; i++) {
+        sum += nightlyPrice(prop, add(startDate, i)).amount;
+      }
+      const cur = prop.currency || "EGP";
+      const rounded = Math.round(sum * 100) / 100;
+      return {
+        amount: `${cur} ${rounded.toLocaleString("en-US")}`,
+        hint: `Auto-calculated: ${nights} night(s) from PMS pricing (${cur})`,
+      };
+    }
+
+    // 2) Fallback: match directly from Vesta Live fetched rows
+    const vestaMatch = vestaRows.find(
+      (r) =>
+        `vesta-${r.id}` === propId ||
+        (prop && r.name.toLowerCase() === prop.name.toLowerCase())
+    );
+    if (vestaMatch && vestaMatch.price_per_night != null && vestaMatch.price_per_night > 0) {
+      const nightly =
+        vestaCurrency === "EGP"
+          ? Math.round(vestaMatch.price_per_night * vestaEgpRate)
+          : vestaMatch.price_per_night;
+      const total = Math.round(nightly * nights * 100) / 100;
+      return {
+        amount: `${vestaCurrency} ${total.toLocaleString("en-US")}`,
+        hint: `Auto-calculated from Vesta Live: ${nights} night(s) × ${vestaCurrency} ${nightly.toLocaleString("en-US")}/night`,
+      };
+    }
+
+    return {
+      amount: "",
+      hint: "No nightly price set for this unit yet (set in Pricing or fetch from Vesta Live).",
+    };
+  }
+
   const openB = (x?: Booking, pid?: string, d?: string) => {
     if (!data.properties.length) {
       openP();
       return;
     }
-    setB(x ? { ...x } : blankB(pid || data.properties[0].id, d || today()));
+    setPropQuery("");
+    if (x) {
+      setB({ ...x });
+      setAmountManual(true);
+      setAmountHint("");
+    } else {
+      const targetId = pid || data.properties[0].id;
+      const s = d || today();
+      const draft = blankB(targetId, s);
+      const calc = computeAutoAmount(targetId, draft.start, draft.end);
+      setB({ ...draft, amount: calc.amount });
+      setAmountManual(false);
+      setAmountHint(calc.hint);
+    }
     setFormError("");
     setModal("booking");
   };
@@ -751,6 +816,9 @@ export default function Home() {
       openP();
       return;
     }
+    setPropQuery("");
+    setAmountManual(false);
+    setAmountHint("");
     setB({
       ...blankB(pid || data.properties[0].id, d || today()),
       type: "block",
@@ -974,14 +1042,8 @@ export default function Home() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand">
-          <div className="mark">
-            D<span>◆</span>
-          </div>
-          <div>
-            DIVIQ<span className="branddot">.</span>
-            <small>PROPERTY MANAGEMENT</small>
-          </div>
+        <div className="brand-logo-wrap">
+          <img src="/diviq-logo.png" alt="DIVIQ Hospitality" />
         </div>
         <div className="navlabel">WORKSPACE</div>
         {[
@@ -2728,20 +2790,59 @@ export default function Home() {
             )}
             {modal === "booking" && b && !b.imported && (
               <form onSubmit={saveB}>
-                <label>
-                  Property
-                  <select
-                    required
-                    value={b.property}
-                    onChange={(e) => setB({ ...b, property: e.target.value })}
-                  >
-                    {data.properties.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="prop-picker">
+                  <label style={{ marginBottom: 0 }}>
+                    Property ({data.properties.length})
+                  </label>
+                  <input
+                    className="prop-picker-search"
+                    type="search"
+                    placeholder="Search unit by name or area…"
+                    value={propQuery}
+                    onChange={(e) => setPropQuery(e.target.value)}
+                  />
+                  <div className="prop-picker-list" role="listbox" aria-label="Properties">
+                    {data.properties
+                      .filter(
+                        (pr) =>
+                          !propQuery.trim() ||
+                          [pr.name, pr.area, pr.company]
+                            .join(" ")
+                            .toLowerCase()
+                            .includes(propQuery.trim().toLowerCase())
+                      )
+                      .map((pr) => (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          className={
+                            "prop-picker-item" +
+                            (b.property === pr.id ? " selected" : "")
+                          }
+                          onClick={() => {
+                            if (b.type !== "block" && !amountManual) {
+                              const calc = computeAutoAmount(
+                                pr.id,
+                                b.start,
+                                b.end
+                              );
+                              setB({
+                                ...b,
+                                property: pr.id,
+                                amount: calc.amount,
+                              });
+                              setAmountHint(calc.hint);
+                            } else {
+                              setB({ ...b, property: pr.id });
+                            }
+                          }}
+                        >
+                          <span>{pr.name}</span>
+                          <small>{pr.area || `${pr.bedrooms} BR`}</small>
+                        </button>
+                      ))}
+                  </div>
+                </div>
                 <label>
                   Reservation type
                   <select
@@ -2815,16 +2916,27 @@ export default function Home() {
                       type="date"
                       required
                       value={b.start}
-                      onChange={(e) =>
-                        setB({
-                          ...b,
-                          start: e.target.value,
-                          end:
-                            b.end <= e.target.value
-                              ? add(e.target.value, 1)
-                              : b.end,
-                        })
-                      }
+                      onChange={(e) => {
+                        const nextStart = e.target.value;
+                        const nextEnd =
+                          b.end <= nextStart ? add(nextStart, 1) : b.end;
+                        if (b.type !== "block" && !amountManual) {
+                          const calc = computeAutoAmount(
+                            b.property,
+                            nextStart,
+                            nextEnd
+                          );
+                          setB({
+                            ...b,
+                            start: nextStart,
+                            end: nextEnd,
+                            amount: calc.amount,
+                          });
+                          setAmountHint(calc.hint);
+                        } else {
+                          setB({ ...b, start: nextStart, end: nextEnd });
+                        }
+                      }}
                     />
                   </label>
                   <label>
@@ -2834,7 +2946,20 @@ export default function Home() {
                       required
                       min={add(b.start, 1)}
                       value={b.end}
-                      onChange={(e) => setB({ ...b, end: e.target.value })}
+                      onChange={(e) => {
+                        const nextEnd = e.target.value;
+                        if (b.type !== "block" && !amountManual) {
+                          const calc = computeAutoAmount(
+                            b.property,
+                            b.start,
+                            nextEnd
+                          );
+                          setB({ ...b, end: nextEnd, amount: calc.amount });
+                          setAmountHint(calc.hint);
+                        } else {
+                          setB({ ...b, end: nextEnd });
+                        }
+                      }}
                     />
                   </label>
                   {b.type !== "block" && (
@@ -2853,11 +2978,16 @@ export default function Home() {
                         Total amount
                         <input
                           value={b.amount}
-                          onChange={(e) =>
-                            setB({ ...b, amount: e.target.value })
-                          }
-                          placeholder="e.g. EGP 5,000"
+                          onChange={(e) => {
+                            setAmountManual(true);
+                            setAmountHint("");
+                            setB({ ...b, amount: e.target.value });
+                          }}
+                          placeholder="Auto-calculated from Vesta"
                         />
+                        {amountHint && (
+                          <span className="amount-hint">{amountHint}</span>
+                        )}
                       </label>
                     </>
                   )}
