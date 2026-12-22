@@ -1,0 +1,2803 @@
+"use client";
+import { useEffect, useState, useRef, useMemo } from "react";
+import {
+  type Property,
+  type Booking,
+  type Data,
+  type Rule,
+  type Restriction,
+  type RestrictionKind,
+  type Status,
+  nightlyPrice,
+  feedToken,
+  overlaps,
+  restrictionLabels,
+  validRestriction,
+  restrictionError,
+  isStopSell,
+  blockCategories,
+} from "../lib/calendar";
+import vestaSeed from "../lib/vesta-seed.json";
+
+export interface VestaRow {
+  id: number;
+  sku: string;
+  name: string;
+  destination: string;
+  area: string;
+  bedrooms: string;
+  available: boolean;
+  price_per_night: number | null;
+  total_price: number | null;
+  currency: string;
+  from_date: string;
+  to_date: string;
+  nights: number;
+  guests: number;
+  url: string;
+}
+
+const STORAGE_KEY = "diviq_pms_workspace_v1";
+const DAY = 86400000;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const today = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+const add = (d: string, n: number) => iso(new Date(Date.parse(d) + DAY * n));
+const diff = (a: string, b: string) =>
+  Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+const fmt = (d: string, opt: Intl.DateTimeFormatOptions) =>
+  new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", {
+    ...opt,
+    timeZone: "UTC",
+  });
+const id = () => crypto.randomUUID();
+const blankP = (): Property => ({
+  id: id(),
+  name: "",
+  area: "",
+  company: "",
+  bedrooms: 1,
+  mode: "manual",
+  ical: "",
+  exportToken: feedToken(),
+  basePrice: 0,
+  currency: "EGP",
+  rules: [],
+});
+const blankB = (p: string, d: string): Booking => ({
+  id: id(),
+  property: p,
+  guest: "",
+  start: d,
+  end: add(d, 1),
+  type: "direct",
+  source: "Direct",
+  amount: "",
+  notes: "",
+});
+
+function parseBedroomsNumber(label: string): number {
+  if (!label) return 1;
+  if (/studio/i.test(label)) return 0;
+  const m = /\b(\d+)\b/.exec(label);
+  if (m) return Number(m[1]);
+  if (/one/i.test(label)) return 1;
+  if (/two/i.test(label)) return 2;
+  if (/three/i.test(label)) return 3;
+  if (/four/i.test(label)) return 4;
+  if (/five/i.test(label)) return 5;
+  return 1;
+}
+
+const Icons = ({ name }: { name: string }) => {
+  const paths: Record<string, React.ReactNode> = {
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18" />
+      </>
+    ),
+    building: (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="2" />
+        <path d="M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1M10 21v-3h4v3" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+      </>
+    ),
+    globe: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 0 18" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
+    search: (
+      <>
+        <circle cx="10.5" cy="10.5" r="6.5" />
+        <path d="m16 16 5 5" />
+      </>
+    ),
+    left: <path d="m14 6-6 6 6 6" />,
+    right: <path d="m10 6 6 6-6 6" />,
+    close: <path d="m6 6 12 12M18 6 6 18" />,
+    check: <path d="m5 12 4 4L19 6" />,
+    download: (
+      <>
+        <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />
+      </>
+    ),
+    upload: (
+      <>
+        <path d="M12 15V3m-5 5 5-5 5 5M4 17v4h16v-4" />
+      </>
+    ),
+  };
+  return (
+    <svg
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {paths[name]}
+    </svg>
+  );
+};
+
+export default function Home() {
+  const [data, setData] = useState<Data>({
+    properties: [],
+    bookings: [],
+    revision: 0,
+  });
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [view, setView] = useState("Timeline");
+  const [start, setStart] = useState(today);
+  const [span, setSpan] = useState(14);
+  const [query, setQuery] = useState("");
+  const [mode, setMode] = useState("all");
+  const [area, setArea] = useState("all");
+  const [available, setAvailable] = useState(false);
+  const [arrival, setArrival] = useState(today);
+  const [departure, setDeparture] = useState(() => add(today(), 3));
+  const [modal, setModal] = useState<
+    "property" | "booking" | "pricing" | "calendar" | "restriction" | null
+  >(null);
+  const [p, setP] = useState<Property | null>(null);
+  const [b, setB] = useState<Booking | null>(null);
+  const [formError, setFormError] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [rule, setRule] = useState<Rule | null>(null);
+  const [copied, setCopied] = useState("");
+  const [restriction, setRestriction] = useState<Restriction | null>(null);
+  const [restrictionProperty, setRestrictionProperty] = useState("");
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Vesta Live state
+  const [vestaRows, setVestaRows] = useState<VestaRow[]>(
+    vestaSeed as VestaRow[]
+  );
+  const [vestaLoc, setVestaLoc] = useState("all");
+  const [vestaFrom, setVestaFrom] = useState(() => add(today(), 1));
+  const [vestaTo, setVestaTo] = useState(() => add(today(), 4));
+  const [vestaGuests, setVestaGuests] = useState(2);
+  const [vestaSearch, setVestaSearch] = useState("");
+  const [vestaDest, setVestaDest] = useState("all");
+  const [vestaAvailOnly, setVestaAvailOnly] = useState(false);
+  const [vestaCurrency, setVestaCurrency] = useState<"USD" | "EGP">("USD");
+  const [vestaEgpRate, setVestaEgpRate] = useState(50);
+  const [vestaScraping, setVestaScraping] = useState<"" | "avail" | "all">("");
+  const [vestaStatus, setVestaStatus] = useState<{
+    type: "" | "ok" | "err";
+    text: string;
+  }>({ type: "", text: `Loaded ${(vestaSeed as VestaRow[]).length} Vesta properties` });
+
+  // Load PMS workspace from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Data;
+        if (Array.isArray(parsed.properties) && Array.isArray(parsed.bookings)) {
+          setData(parsed);
+        }
+      }
+    } catch {
+      // Ignore corrupt storage
+    }
+    setReady(true);
+  }, []);
+
+  function persistWorkspace(next: Data): Data {
+    const saved: Data = {
+      ...next,
+      revision: (next.revision || 0) + 1,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    setData(saved);
+    return saved;
+  }
+
+  async function save(next: Data) {
+    setSaving(true);
+    setFormError("");
+    setError("");
+    try {
+      persistWorkspace(next);
+      setModal(null);
+      setNotice("Changes saved");
+      setTimeout(() => setNotice(""), 3000);
+      return true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Unable to save";
+      setFormError(msg);
+      setError(msg);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function syncNow(pid?: string) {
+    setSyncing(true);
+    setError("");
+    try {
+      const targets = pid
+        ? data.properties.filter((x) => x.id === pid)
+        : data.properties;
+      const r = await fetch("/api/calendar/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ properties: targets }),
+      });
+      const res = (await r.json()) as {
+        ok: boolean;
+        calendar?: Record<string, Status>;
+        imported?: Booking[];
+        error?: string;
+      };
+      if (!r.ok || !res.ok) throw new Error(res.error || "Sync failed.");
+
+      const syncedIds = new Set(targets.map((x) => x.id));
+      const keptBookings = data.bookings.filter(
+        (bk) => !(bk.imported && syncedIds.has(bk.property))
+      );
+      const next: Data = {
+        ...data,
+        bookings: [...keptBookings, ...(res.imported || [])],
+        calendar: {
+          ...(data.calendar || {}),
+          ...(res.calendar || {}),
+        },
+      };
+      persistWorkspace(next);
+      setNotice("Calendar refresh finished. Review feed status.");
+      setTimeout(() => setNotice(""), 4000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sync failed.");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  // Vesta Live Scraper
+  async function scrapeVesta(includeAll: boolean) {
+    if (!includeAll && (!vestaFrom || !vestaTo || vestaTo <= vestaFrom)) {
+      setVestaStatus({
+        type: "err",
+        text: "Check-out date must be after check-in date.",
+      });
+      return;
+    }
+
+    setVestaScraping(includeAll ? "all" : "avail");
+    setVestaStatus({
+      type: "",
+      text: includeAll
+        ? "Fetching ALL properties from vesta-hospitality.com (no filters)..."
+        : "Fetching live available prices from vesta-hospitality.com...",
+    });
+
+    try {
+      const targets =
+        vestaLoc === "all"
+          ? ["cairo", "el-gouna", "soma-bay", "dubai"]
+          : [vestaLoc];
+
+      const responses = await Promise.all(
+        targets.map(async (loc) => {
+          const resp = await fetch("/api/vesta/scrape", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from_date: vestaFrom,
+              to_date: vestaTo,
+              guests: includeAll ? 1 : vestaGuests,
+              location: loc,
+              include_unavailable: includeAll,
+            }),
+          });
+          const payload = (await resp.json()) as {
+            ok: boolean;
+            rows?: VestaRow[];
+            error?: string;
+          };
+          if (!resp.ok || !payload.ok) {
+            throw new Error(payload.error || `HTTP ${resp.status}`);
+          }
+          return payload.rows || [];
+        })
+      );
+
+      const byId = new Map<number, VestaRow>();
+      for (const row of responses.flat()) {
+        if (!byId.has(row.id) || (row.available && !byId.get(row.id)!.available)) {
+          byId.set(row.id, row);
+        }
+      }
+
+      const merged = Array.from(byId.values()).sort((a, b) => {
+        const da = a.destination || "ZZZ";
+        const db = b.destination || "ZZZ";
+        if (da !== db) return da.localeCompare(db);
+        if (a.available !== b.available) return a.available ? -1 : 1;
+        const pa = a.price_per_night ?? Infinity;
+        const pb = b.price_per_night ?? Infinity;
+        if (pa !== pb) return pa - pb;
+        return a.name.localeCompare(b.name);
+      });
+
+      setVestaRows(merged);
+      const availCount = merged.filter((r) => r.available).length;
+      setVestaStatus({
+        type: "ok",
+        text: includeAll
+          ? `Live update: ${merged.length} total properties (${availCount} with live prices)`
+          : `Live update: ${merged.length} available apartments fetched just now`,
+      });
+    } catch (err) {
+      setVestaStatus({
+        type: "err",
+        text: `Scrape failed: ${err instanceof Error ? err.message : "Unknown error"}`,
+      });
+    } finally {
+      setVestaScraping("");
+    }
+  }
+
+  const vestaFiltered = useMemo(() => {
+    const q = vestaSearch.trim().toLowerCase();
+    return vestaRows.filter((r) => {
+      if (vestaDest !== "all" && (r.destination || "Other") !== vestaDest) {
+        return false;
+      }
+      if (vestaAvailOnly && !r.available) return false;
+      if (
+        q &&
+        ![r.name, r.area, r.destination, r.sku, r.bedrooms]
+          .join(" ")
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [vestaRows, vestaDest, vestaAvailOnly, vestaSearch]);
+
+  function importVestaToPms(rowsToImport: VestaRow[]) {
+    if (!rowsToImport.length) return;
+    const existingByName = new Map(
+      data.properties.map((x) => [x.name.toLowerCase(), x])
+    );
+    const nextProps = [...data.properties];
+    let added = 0;
+    let updated = 0;
+
+    for (const r of rowsToImport) {
+      const rate =
+        r.price_per_night != null
+          ? vestaCurrency === "EGP"
+            ? Math.round(r.price_per_night * vestaEgpRate)
+            : r.price_per_night
+          : 0;
+      const existing = existingByName.get(r.name.toLowerCase());
+      if (existing) {
+        if (rate > 0) {
+          existing.basePrice = rate;
+          existing.currency = vestaCurrency;
+          updated++;
+        }
+      } else {
+        const created: Property = {
+          id: `vesta-${r.id}`,
+          name: r.name,
+          area: r.area || r.destination || "",
+          company: "Vesta",
+          bedrooms: parseBedroomsNumber(r.bedrooms),
+          mode: "external",
+          ical: "",
+          exportToken: feedToken(),
+          basePrice: rate,
+          currency: vestaCurrency,
+          rules: [],
+        };
+        nextProps.push(created);
+        existingByName.set(r.name.toLowerCase(), created);
+        added++;
+      }
+    }
+
+    nextProps.sort((a, b) => a.name.localeCompare(b.name));
+    persistWorkspace({ ...data, properties: nextProps });
+    setNotice(`Imported ${added} new & updated ${updated} Vesta properties in PMS`);
+    setTimeout(() => setNotice(""), 4000);
+  }
+
+  function exportVestaCsv() {
+    if (!vestaFiltered.length) return;
+    const cols: (keyof VestaRow)[] = [
+      "name",
+      "destination",
+      "area",
+      "bedrooms",
+      "available",
+      "price_per_night",
+      "total_price",
+      "currency",
+      "from_date",
+      "to_date",
+      "nights",
+      "guests",
+      "url",
+    ];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [
+      cols.join(","),
+      ...vestaFiltered.map((r) => cols.map((c) => esc(r[c])).join(",")),
+    ].join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "vesta_live_prices.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function formatVestaMoney(usdVal: number | null) {
+    if (usdVal == null || Number.isNaN(usdVal)) return "N/A";
+    if (vestaCurrency === "EGP") {
+      return "E£ " + Math.round(usdVal * vestaEgpRate).toLocaleString();
+    }
+    return "$" + Math.round(usdVal).toLocaleString();
+  }
+
+  const stale = (x: Property) =>
+    Boolean(
+      x.ical &&
+        (!data.calendar?.[x.id]?.lastSuccess ||
+          data.calendar[x.id].error ||
+          Date.now() - data.calendar[x.id].lastSuccess > 900000)
+    );
+  const syncLabel = (x: Property) =>
+    !x.ical ? "Not connected" : stale(x) ? "Needs attention" : "Synced";
+  const syncTime = (n?: number) =>
+    n
+      ? new Date(n).toLocaleString("en-GB", {
+          timeZone: "Africa/Cairo",
+          dateStyle: "short",
+          timeStyle: "short",
+        })
+      : "Never";
+  const exportLink = (x: Property) =>
+    x.exportToken ? location.origin + "/api/calendar/export/" + x.exportToken + ".ics" : "";
+  const copyFeed = async (x: Property) => {
+    if (!x.exportToken) {
+      setError("Open calendar settings and generate an export link first.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(exportLink(x));
+      setCopied(x.id);
+      setTimeout(() => setCopied(""), 2500);
+    } catch {
+      setNotice("Open calendar settings to copy the link.");
+    }
+  };
+  const openCalendar = (x: Property) => {
+    setP({ ...x, exportToken: x.exportToken || feedToken() });
+    setFormError("");
+    setModal("calendar");
+  };
+  const openPrice = (x: Property, d?: string) => {
+    setP({
+      ...x,
+      basePrice: x.basePrice ?? 0,
+      currency: x.currency || "EGP",
+      rules: [...(x.rules || [])],
+    });
+    setRule(
+      d
+        ? {
+            id: id(),
+            name: "Date override",
+            start: d,
+            end: add(d, 1),
+            kind: "fixed",
+            value: nightlyPrice(x, d).amount,
+          }
+        : null
+    );
+    setFormError("");
+    setModal("pricing");
+  };
+  const addRule = () =>
+    setRule({
+      id: id(),
+      name: "",
+      start: start,
+      end: add(start, 7),
+      kind: "discount",
+      value: 10,
+    });
+  const commitRule = () => {
+    if (!p || !rule) return;
+    if (
+      !rule.name.trim() ||
+      rule.start >= rule.end ||
+      rule.value < 0 ||
+      !Number.isFinite(rule.value) ||
+      (rule.kind === "discount" && rule.value > 100)
+    ) {
+      setFormError("Enter a valid rule name, dates and value.");
+      return;
+    }
+    setP({
+      ...p,
+      rules: [...(p.rules || []).filter((r) => r.id !== rule.id), rule],
+    });
+    setRule(null);
+    setFormError("");
+  };
+  const savePrice = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!p) return;
+    if (rule) {
+      setFormError("Add the rule to the list before saving.");
+      return;
+    }
+    void save({
+      ...data,
+      properties: data.properties.map((x) => (x.id === p.id ? p : x)),
+    });
+  };
+  const end = add(start, span),
+    days = Array.from({ length: span }, (_, i) => add(start, i)),
+    overlap = (x: Booking, a: string, z: string) => x.start < z && x.end > a;
+  const filtered = data.properties.filter(
+    (x) =>
+      (mode === "all" || x.mode === mode) &&
+      (area === "all" || x.area === area) &&
+      (!query ||
+        [x.name, x.area, x.company]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase())) &&
+      (!available ||
+        (arrival < departure &&
+          !stale(x) &&
+          !restrictionError(x, arrival, departure) &&
+          !data.bookings.some(
+            (b) => b.property === x.id && overlap(b, arrival, departure)
+          )))
+  );
+  const todayBookings = data.bookings.filter((x) =>
+      overlap(x, today(), add(today(), 1))
+    ),
+    availableCount = data.properties.filter(
+      (p) =>
+        !stale(p) &&
+        !isStopSell(p, today()) &&
+        !todayBookings.some((b) => b.property === p.id)
+    ).length;
+  const occupied = data.properties.reduce(
+    (n, p) =>
+      n +
+      days.filter((d) =>
+        data.bookings.some(
+          (b) => b.property === p.id && b.type !== "block" && b.start <= d && d < b.end
+        )
+      ).length,
+    0
+  );
+  const conflicts = data.bookings.filter(
+    (b) =>
+      !b.imported &&
+      data.bookings.some((x) => x.imported && overlaps(x, b))
+  );
+  const openP = (x?: Property) => {
+    setP(x ? { ...x } : blankP());
+    setFormError("");
+    setModal("property");
+  };
+  const openB = (x?: Booking, pid?: string, d?: string) => {
+    if (!data.properties.length) {
+      openP();
+      return;
+    }
+    setB(x ? { ...x } : blankB(pid || data.properties[0].id, d || today()));
+    setFormError("");
+    setModal("booking");
+  };
+  const openBlock = (pid?: string, d?: string) => {
+    if (!data.properties.length) {
+      openP();
+      return;
+    }
+    setB({
+      ...blankB(pid || data.properties[0].id, d || today()),
+      type: "block",
+      source: "Block",
+      blockCategory: "Maintenance",
+      guest: "Maintenance",
+    });
+    setFormError("");
+    setModal("booking");
+  };
+  const openRestriction = (pid?: string, r?: Restriction, d?: string) => {
+    if (!data.properties.length) {
+      openP();
+      return;
+    }
+    setRestrictionProperty(pid || data.properties[0].id);
+    setRestriction(
+      r
+        ? { ...r }
+        : {
+            id: id(),
+            kind: "minStay",
+            start: d || today(),
+            end: add(d || today(), 1),
+            nights: 2,
+            notes: "",
+          }
+    );
+    setFormError("");
+    setModal("restriction");
+  };
+  const saveRestriction = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!restriction || !validRestriction(restriction)) {
+      setFormError("Enter valid dates and stay length.");
+      return;
+    }
+    void save({
+      ...data,
+      properties: data.properties.map((x) => ({
+        ...x,
+        restrictions: [
+          ...(x.restrictions || []).filter((r) => r.id !== restriction.id),
+          ...(x.id === restrictionProperty ? [restriction] : []),
+        ],
+      })),
+    });
+  };
+  const deleteRestriction = () => {
+    if (!restriction || !confirm("Remove this restriction?")) return;
+    void save({
+      ...data,
+      properties: data.properties.map((x) => ({
+        ...x,
+        restrictions: (x.restrictions || []).filter((r) => r.id !== restriction.id),
+      })),
+    });
+  };
+  const saveP = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!p || !p.name.trim()) return;
+    const changed = p.ical !== data.properties.find((x) => x.id === p.id)?.ical;
+    const ok = await save({
+      ...data,
+      properties: [
+        ...data.properties.filter((x) => x.id !== p.id),
+        { ...p, name: p.name.trim(), ical: p.ical.trim() },
+      ].sort((a, b) => a.name.localeCompare(b.name)),
+    });
+    if (ok && changed && p.ical.trim()) void syncNow(p.id);
+  };
+  const saveB = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!b) return;
+    const next = {
+      ...b,
+      guest: b.guest.trim(),
+      blockCategory: b.type === "block" ? b.blockCategory : undefined,
+      amount: b.type === "block" ? "" : b.amount,
+      source: b.type === "block" ? "Block" : b.source,
+    };
+    if (!next.guest) {
+      setFormError("Enter a headline or guest name.");
+      return;
+    }
+    if (next.end <= next.start) {
+      setFormError("Check-out must be after check-in.");
+      return;
+    }
+    if (
+      data.bookings.some(
+        (x) =>
+          x.id !== b.id &&
+          x.property === b.property &&
+          overlap(x, b.start, b.end)
+      )
+    ) {
+      setFormError("These dates overlap an existing reservation or block.");
+      return;
+    }
+    const old = data.bookings.find((x) => x.id === b.id);
+    const property = data.properties.find((x) => x.id === b.property);
+    if (
+      property &&
+      b.type !== "block" &&
+      (!old ||
+        old.start !== b.start ||
+        old.end !== b.end ||
+        old.type !== b.type ||
+        old.property !== b.property)
+    ) {
+      const violation = restrictionError(property, b.start, b.end);
+      if (violation) {
+        setFormError(violation);
+        return;
+      }
+    }
+    void save({
+      ...data,
+      bookings: [...data.bookings.filter((x) => x.id !== b.id), next],
+    });
+  };
+  const demo = () => {
+    const ps = [
+      "Aura Residence 101",
+      "West Courtyard 2BR",
+      "Marina Villa 12",
+      "Garden Duplex",
+      "City Suite 302",
+      "Palm Residence",
+    ].map((name, i) => ({
+      ...blankP(),
+      name,
+      area: i < 2 ? "New Cairo" : i < 4 ? "Sheikh Zayed" : "El Gouna",
+      company: i < 4 ? "DIVIQ" : "Sample Partner",
+      bedrooms: (i % 3) + 1,
+      mode: (i > 3 ? "external" : "manual") as Property["mode"],
+    }));
+    const bs: Booking[] = [];
+    [
+      [0, 0, 3],
+      [0, 6, 4],
+      [1, 2, 5],
+      [2, 4, 3],
+      [3, 1, 2],
+      [4, 3, 6],
+      [5, 0, 4],
+    ].forEach(([i, d, n], k) =>
+      bs.push({
+        ...blankB(ps[i].id, add(start, d)),
+        end: add(start, d + n),
+        guest: [
+          "Sample guest A",
+          "Sample guest B",
+          "Sample guest C",
+          "Maintenance",
+          "Sample guest D",
+          "Partner reservation",
+          "Partner reservation",
+        ][k],
+        type: k === 3 ? "block" : i > 3 ? "external" : "direct",
+        source: i > 3 ? "Partner" : "Direct",
+      })
+    );
+    void save({ ...data, properties: ps, bookings: bs });
+  };
+  const exportData = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob(
+        [
+          JSON.stringify(
+            { properties: data.properties, bookings: data.bookings },
+            null,
+            2
+          ),
+        ],
+        { type: "application/json" }
+      )
+    );
+    a.download = "diviq-backup.json";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const importData = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "")) as Data;
+        if (
+          !Array.isArray(parsed.properties) ||
+          !Array.isArray(parsed.bookings)
+        ) {
+          throw new Error("Invalid backup file.");
+        }
+        persistWorkspace({
+          ...data,
+          properties: parsed.properties,
+          bookings: parsed.bookings,
+        });
+        setNotice("Workspace backup imported");
+        setTimeout(() => setNotice(""), 3000);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to import backup."
+        );
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="mark">
+            D<span>◆</span>
+          </div>
+          <div>
+            DIVIQ<span className="branddot">.</span>
+            <small>PROPERTY MANAGEMENT</small>
+          </div>
+        </div>
+        <div className="navlabel">WORKSPACE</div>
+        {[
+          ["Timeline", "calendar"],
+          ["Properties", "building"],
+          ["Reservations", "list"],
+          ["Blocks", "calendar"],
+          ["Restrictions", "calendar"],
+          ["Pricing", "calendar"],
+          ["Calendar sync", "calendar"],
+          ["Vesta Live", "globe"],
+        ].map(([v, i]) => (
+          <button
+            key={v}
+            className={"nav " + (view === v ? "active" : "")}
+            onClick={() => setView(v)}
+          >
+            <Icons name={i} />
+            {v}
+          </button>
+        ))}
+        <div className="bottom">
+          <button className="nav" onClick={exportData} disabled={!ready}>
+            <Icons name="download" /> Export backup
+          </button>
+          <button
+            className="nav"
+            onClick={() => importInputRef.current?.click()}
+            disabled={!ready}
+          >
+            <Icons name="upload" /> Import backup
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json"
+            style={{ display: "none" }}
+            onChange={importData}
+          />
+          <div className="profile">
+            <span className="avatar">D</span>
+            <div>
+              DIVIQ Team<small>PMS + Vesta Live</small>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <div>
+            <div className="breadcrumb">Workspace / {view}</div>
+            <h1>
+              {view === "Timeline"
+                ? "Availability timeline"
+                : view === "Vesta Live"
+                  ? "Vesta Live Intelligence"
+                  : view}
+            </h1>
+            <p>
+              {view === "Timeline"
+                ? "Manage stays, availability and blocks across your portfolio."
+                : view === "Properties"
+                  ? "Manage your inventory and calendar connections."
+                  : view === "Pricing"
+                    ? "Set nightly rates and date-based pricing rules."
+                    : view === "Calendar sync"
+                      ? "Manage import and export calendars per property."
+                      : view === "Restrictions"
+                        ? "Manage stay limits and arrival, departure and sales restrictions."
+                        : view === "Blocks"
+                          ? "Manage owner stays, maintenance and unavailable dates."
+                          : view === "Vesta Live"
+                            ? "Scrape live Vesta Hospitality prices & import properties directly into your PMS."
+                            : "Manage bookings and unavailable dates."}
+            </p>
+          </div>
+          <div className="actions">
+            <button
+              className="secondary"
+              onClick={() => setView("Vesta Live")}
+            >
+              <Icons name="globe" /> Fetch Vesta Live
+            </button>
+            <button
+              className="secondary"
+              disabled={!ready || syncing}
+              onClick={() => syncNow()}
+            >
+              {syncing ? "Syncing…" : "Sync now"}
+            </button>
+            <button
+              className="secondary"
+              disabled={!ready || saving}
+              onClick={() => openP()}
+            >
+              <Icons name="plus" /> Property
+            </button>
+            <button
+              className="secondary"
+              disabled={!ready || saving}
+              onClick={() => openBlock()}
+            >
+              <Icons name="plus" /> Block unit
+            </button>
+            <button
+              className="primary"
+              disabled={!ready || saving}
+              onClick={() =>
+                view === "Restrictions" ? openRestriction() : openB()
+              }
+            >
+              <Icons name="plus" />{" "}
+              {view === "Restrictions" ? "Restriction" : "Reservation"}
+            </button>
+          </div>
+        </header>
+
+        {conflicts.length > 0 && (
+          <div className="alert">
+            {conflicts.length} manual reservation(s) overlap imported bookings.
+            Review the affected dates before confirming stays.
+          </div>
+        )}
+        {data.properties.some(stale) && (
+          <div className="alert">
+            Some external calendars are unverified or stale. Their availability
+            is not confirmed.{" "}
+            <button onClick={() => setView("Calendar sync")}>
+              Review sync status
+            </button>
+          </div>
+        )}
+        {error && (
+          <div className="alert">
+            {error} <button onClick={() => location.reload()}>Reload</button>
+          </div>
+        )}
+        {notice && (
+          <div className="toast">
+            <Icons name="check" />
+            {notice}
+          </div>
+        )}
+
+        {view === "Vesta Live" ? (
+          <>
+            <div className="stats">
+              <div className="stat">
+                <div className="statlabel">Vesta Properties</div>
+                <strong>{vestaFiltered.length}</strong>
+                <small>of {vestaRows.length} loaded</small>
+              </div>
+              <div className="stat">
+                <div className="statlabel">Available (Live Price)</div>
+                <strong className="green">
+                  {vestaFiltered.filter((r) => r.available).length}
+                </strong>
+                <small>
+                  {vestaFiltered.length
+                    ? Math.round(
+                        (vestaFiltered.filter((r) => r.available).length /
+                          vestaFiltered.length) *
+                          100
+                      ) + "% available"
+                    : "—"}
+                </small>
+              </div>
+              <div className="stat">
+                <div className="statlabel">Avg Nightly Rate</div>
+                <strong>
+                  {(() => {
+                    const priced = vestaFiltered
+                      .map((r) => r.price_per_night)
+                      .filter((n): n is number => typeof n === "number");
+                    return priced.length
+                      ? formatVestaMoney(
+                          priced.reduce((a, b) => a + b, 0) / priced.length
+                        )
+                      : "—";
+                  })()}
+                </strong>
+                <small>Filtered average</small>
+              </div>
+              <div className="stat">
+                <div className="statlabel">Price Range</div>
+                <strong>
+                  {(() => {
+                    const priced = vestaFiltered
+                      .map((r) => r.price_per_night)
+                      .filter((n): n is number => typeof n === "number");
+                    return priced.length
+                      ? `${formatVestaMoney(Math.min(...priced))} – ${formatVestaMoney(Math.max(...priced))}`
+                      : "—";
+                  })()}
+                </strong>
+                <small>Min – Max nightly</small>
+              </div>
+            </div>
+
+            <section className="panel">
+              <div className="vesta-bar">
+                <div className="vesta-controls">
+                  <label className="vesta-field">
+                    Destination
+                    <select
+                      value={vestaLoc}
+                      onChange={(e) => setVestaLoc(e.target.value)}
+                    >
+                      <option value="all">All Destinations</option>
+                      <option value="cairo">Cairo</option>
+                      <option value="el-gouna">El Gouna</option>
+                      <option value="soma-bay">Soma Bay</option>
+                      <option value="dubai">Dubai</option>
+                    </select>
+                  </label>
+                  <label className="vesta-field">
+                    Check-in
+                    <input
+                      type="date"
+                      value={vestaFrom}
+                      onChange={(e) => setVestaFrom(e.target.value)}
+                    />
+                  </label>
+                  <label className="vesta-field">
+                    Check-out
+                    <input
+                      type="date"
+                      value={vestaTo}
+                      onChange={(e) => setVestaTo(e.target.value)}
+                    />
+                  </label>
+                  <label className="vesta-field" style={{ width: 80 }}>
+                    Guests
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={vestaGuests}
+                      onChange={(e) =>
+                        setVestaGuests(Number(e.target.value) || 2)
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="vesta-actions">
+                  <span
+                    className={
+                      "vesta-status " + (vestaStatus.type || "")
+                    }
+                  >
+                    {vestaStatus.text}
+                  </span>
+                  <button
+                    className="secondary"
+                    disabled={vestaScraping !== ""}
+                    onClick={() => scrapeVesta(true)}
+                  >
+                    {vestaScraping === "all"
+                      ? "Scraping All…"
+                      : "Scrape All (No Filters)"}
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={vestaScraping !== ""}
+                    onClick={() => scrapeVesta(false)}
+                  >
+                    {vestaScraping === "avail"
+                      ? "Scraping…"
+                      : "Scrape Now (Available)"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="filters">
+                <div className="search">
+                  <Icons name="search" />
+                  <input
+                    placeholder="Search Vesta properties, area, SKU…"
+                    value={vestaSearch}
+                    onChange={(e) => setVestaSearch(e.target.value)}
+                  />
+                </div>
+                <select
+                  aria-label="Filter destination"
+                  value={vestaDest}
+                  onChange={(e) => setVestaDest(e.target.value)}
+                >
+                  <option value="all">All loaded destinations</option>
+                  {[
+                    ...new Set(
+                      vestaRows.map((r) => r.destination || "Other")
+                    ),
+                  ]
+                    .sort()
+                    .map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                </select>
+                <select
+                  aria-label="Currency"
+                  value={vestaCurrency}
+                  onChange={(e) =>
+                    setVestaCurrency(e.target.value as "USD" | "EGP")
+                  }
+                >
+                  <option value="USD">USD ($)</option>
+                  <option value="EGP">EGP (E£)</option>
+                </select>
+                {vestaCurrency === "EGP" && (
+                  <input
+                    type="number"
+                    style={{ width: 72 }}
+                    value={vestaEgpRate}
+                    onChange={(e) =>
+                      setVestaEgpRate(Number(e.target.value) || 50)
+                    }
+                    title="USD to EGP rate"
+                  />
+                )}
+                <label className="availability">
+                  <input
+                    type="checkbox"
+                    checked={vestaAvailOnly}
+                    onChange={(e) => setVestaAvailOnly(e.target.checked)}
+                  />{" "}
+                  With live price only
+                </label>
+                <button className="secondary" onClick={exportVestaCsv}>
+                  <Icons name="download" /> Export CSV
+                </button>
+                <button
+                  className="primary"
+                  onClick={() => importVestaToPms(vestaFiltered)}
+                  disabled={!vestaFiltered.length}
+                >
+                  <Icons name="plus" /> Import {vestaFiltered.length} to PMS
+                </button>
+              </div>
+
+              <div className="tablewrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Apartment</th>
+                      <th>Destination</th>
+                      <th>Area</th>
+                      <th>Bedrooms</th>
+                      <th>Status</th>
+                      <th>Nightly</th>
+                      <th>Stay Total</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vestaFiltered.map((r) => (
+                      <tr key={r.id}>
+                        <td>
+                          <b>{r.name}</b>
+                          {r.sku && (
+                            <small className="mutedblock">SKU: {r.sku}</small>
+                          )}
+                        </td>
+                        <td>{r.destination || "—"}</td>
+                        <td>{r.area || "—"}</td>
+                        <td>{r.bedrooms || "—"}</td>
+                        <td>
+                          <span
+                            className={"tag " + (r.available ? "ok" : "warn")}
+                          >
+                            {r.available ? "Available" : "No price"}
+                          </span>
+                        </td>
+                        <td>
+                          <b>{formatVestaMoney(r.price_per_night)}</b>
+                        </td>
+                        <td>{formatVestaMoney(r.total_price)}</td>
+                        <td>
+                          <button
+                            className="secondary"
+                            onClick={() => importVestaToPms([r])}
+                          >
+                            + PMS
+                          </button>{" "}
+                          {r.url && (
+                            <a
+                              className="secondary linklike"
+                              href={r.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              View
+                            </a>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!vestaFiltered.length && (
+                  <div className="empty">
+                    No Vesta properties match your current filters.
+                  </div>
+                )}
+              </div>
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="stats">
+              {[
+                {
+                  name: "Properties",
+                  value: data.properties.length,
+                  detail: "Total inventory",
+                },
+                {
+                  name: "Available today",
+                  value: availableCount,
+                  detail: "Ready to book",
+                },
+                {
+                  name: "Reserved today",
+                  value: new Set(
+                    todayBookings
+                      .filter((x) => x.type !== "block")
+                      .map((x) => x.property)
+                  ).size,
+                  detail: "Active stays",
+                },
+                {
+                  name: "Occupancy",
+                  value: data.properties.length
+                    ? Math.round(
+                        (occupied / (data.properties.length * span)) * 100
+                      ) + "%"
+                    : "—",
+                  detail: "Selected period",
+                },
+              ].map((s, i) => (
+                <div className="stat" key={s.name}>
+                  <div className="statlabel">{s.name}</div>
+                  <strong className={i === 1 ? "green" : ""}>
+                    {ready ? s.value : "—"}
+                  </strong>
+                  <small>{s.detail}</small>
+                </div>
+              ))}
+            </div>
+            <section className="panel">
+              <div className="filters">
+                <div className="search">
+                  <Icons name="search" />
+                  <input
+                    placeholder="Search properties…"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </div>
+                <select
+                  aria-label="Management type"
+                  value={mode}
+                  onChange={(e) => setMode(e.target.value)}
+                >
+                  <option value="all">All management types</option>
+                  <option value="manual">Manual</option>
+                  <option value="external">External</option>
+                </select>
+                <select
+                  aria-label="Area"
+                  value={area}
+                  onChange={(e) => setArea(e.target.value)}
+                >
+                  <option value="all">All areas</option>
+                  {[
+                    ...new Set(data.properties.map((x) => x.area).filter(Boolean)),
+                  ]
+                    .sort()
+                    .map((a) => (
+                      <option key={a}>{a}</option>
+                    ))}
+                </select>
+                <label className="availability">
+                  <input
+                    type="checkbox"
+                    checked={available}
+                    onChange={(e) => setAvailable(e.target.checked)}
+                  />{" "}
+                  Available only
+                </label>
+              </div>
+              {available && (
+                <div className="range">
+                  <label>
+                    Check-in{" "}
+                    <input
+                      type="date"
+                      value={arrival}
+                      onChange={(e) => setArrival(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Check-out{" "}
+                    <input
+                      type="date"
+                      value={departure}
+                      onChange={(e) => setDeparture(e.target.value)}
+                    />
+                  </label>
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      setStart(arrival);
+                      setSpan(
+                        Math.min(60, Math.max(7, diff(arrival, departure)))
+                      );
+                    }}
+                  >
+                    Show dates
+                  </button>
+                  {arrival >= departure && (
+                    <span className="error">Invalid date range</span>
+                  )}
+                </div>
+              )}
+              {(view === "Timeline" || view === "Pricing") && (
+                <>
+                  <div className="period">
+                    <div className="datecontrols">
+                      <button
+                        className="iconbtn"
+                        aria-label="Previous period"
+                        onClick={() => setStart(add(start, -span))}
+                      >
+                        <Icons name="left" />
+                      </button>
+                      <button
+                        className="iconbtn"
+                        aria-label="Next period"
+                        onClick={() => setStart(add(start, span))}
+                      >
+                        <Icons name="right" />
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => setStart(today())}
+                      >
+                        Today
+                      </button>
+                      <h2>
+                        {fmt(start, { day: "numeric", month: "short" })} –{" "}
+                        {fmt(add(end, -1), {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </h2>
+                    </div>
+                    <div className="datecontrols">
+                      <input
+                        aria-label="Start date"
+                        type="date"
+                        value={start}
+                        onChange={(e) =>
+                          e.target.value && setStart(e.target.value)
+                        }
+                      />
+                      <select
+                        aria-label="Timeline length"
+                        value={span}
+                        onChange={(e) => setSpan(Number(e.target.value))}
+                      >
+                        {[
+                          7,
+                          14,
+                          30,
+                          ...([7, 14, 30].includes(span) ? [] : [span]),
+                        ].map((n) => (
+                          <option key={n} value={n}>
+                            {n} days
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div className="timeline-wrap">
+                    <div
+                      className="timeline"
+                      style={{ minWidth: 260 + span * 65 }}
+                    >
+                      <div className="timeline-head">
+                        <div className="unithead">
+                          PROPERTY <span>{filtered.length}</span>
+                        </div>
+                        <div
+                          className="daygrid"
+                          style={{
+                            gridTemplateColumns: "repeat(" + span + ",1fr)",
+                          }}
+                        >
+                          {days.map((d) => (
+                            <div
+                              key={d}
+                              className={
+                                "day " +
+                                (d === today() ? "today" : "") +
+                                (["Fri", "Sat"].includes(
+                                  fmt(d, { weekday: "short" })
+                                )
+                                  ? " weekend"
+                                  : "")
+                              }
+                            >
+                              <small>{fmt(d, { weekday: "short" })}</small>
+                              <b>{fmt(d, { day: "numeric" })}</b>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      {filtered.map((x) => (
+                        <div className="timeline-row" key={x.id}>
+                          <button
+                            className="unit"
+                            onClick={() =>
+                              view === "Pricing" ? openPrice(x) : openP(x)
+                            }
+                          >
+                            <span className="uniticon">
+                              <Icons name="building" />
+                            </span>
+                            <span>
+                              <b>{x.name}</b>
+                              <small>
+                                {view === "Pricing"
+                                  ? (x.currency || "EGP") +
+                                    " " +
+                                    (x.basePrice ?? 0) +
+                                    " / night"
+                                  : (x.area || "No area") +
+                                    " · " +
+                                    x.bedrooms +
+                                    " BR"}
+                                {stale(x) && view !== "Pricing"
+                                  ? " · sync needed"
+                                  : ""}
+                              </small>
+                            </span>
+                            <span
+                              className={"mode-dot " + x.mode}
+                              title={x.mode}
+                            />
+                          </button>
+                          <div
+                            className="cells"
+                            style={{
+                              gridTemplateColumns: "repeat(" + span + ",1fr)",
+                            }}
+                          >
+                            {view === "Pricing"
+                              ? days.map((d) => {
+                                  const r = nightlyPrice(x, d);
+                                  return (
+                                    <button
+                                      key={d}
+                                      title={r.rule?.name || "Base price"}
+                                      className={
+                                        "cell pricecell " +
+                                        (r.rule ? "adjusted" : "")
+                                      }
+                                      onClick={() => openPrice(x, d)}
+                                    >
+                                      <b>
+                                        {r.amount.toLocaleString("en-US", {
+                                          maximumFractionDigits: 2,
+                                        })}
+                                      </b>
+                                      <small>
+                                        {x.currency || "EGP"}
+                                        {r.rule?.kind === "discount"
+                                          ? " · -" + r.rule.value + "%"
+                                          : ""}
+                                      </small>
+                                    </button>
+                                  );
+                                })
+                              : days.map((d) => (
+                                  <button
+                                    aria-label={
+                                      "Add reservation " + x.name + " " + d
+                                    }
+                                    key={d}
+                                    className={
+                                      "cell " +
+                                      (d === today() ? "today" : "") +
+                                      (stale(x) ? " unverified" : "") +
+                                      (isStopSell(x, d) ? " stopped" : "")
+                                    }
+                                    title={
+                                      isStopSell(x, d)
+                                        ? "Stop sell"
+                                        : (x.restrictions || [])
+                                            .filter(
+                                              (r) =>
+                                                r.start <= d && d < r.end
+                                            )
+                                            .map(
+                                              (r) => restrictionLabels[r.kind]
+                                            )
+                                            .join(", ") || "Add reservation"
+                                    }
+                                    onClick={() =>
+                                      isStopSell(x, d)
+                                        ? openRestriction(
+                                            x.id,
+                                            x.restrictions?.find(
+                                              (r) =>
+                                                r.kind === "stopSell" &&
+                                                r.start <= d &&
+                                                d < r.end
+                                            )
+                                          )
+                                        : openB(undefined, x.id, d)
+                                    }
+                                  >
+                                    {isStopSell(x, d) ? (
+                                      <small>Stop sell</small>
+                                    ) : (
+                                      <>
+                                        <span>+</span>
+                                        {(x.restrictions || []).some(
+                                          (r) => r.start <= d && d < r.end
+                                        ) && (
+                                          <i
+                                            className="restriction-dot"
+                                            aria-label="Restriction applies"
+                                          />
+                                        )}
+                                      </>
+                                    )}
+                                  </button>
+                                ))}
+                            {view === "Timeline" &&
+                              data.bookings
+                                .filter(
+                                  (b) =>
+                                    b.property === x.id &&
+                                    overlap(b, start, end)
+                                )
+                                .map((b) => {
+                                  const l = Math.max(0, diff(start, b.start)),
+                                    r = Math.min(span, diff(start, b.end));
+                                  return (
+                                    <button
+                                      className={
+                                        "booking " +
+                                        b.type +
+                                        (conflicts.some(
+                                          (x) => x.id === b.id
+                                        ) ||
+                                        (b.imported &&
+                                          conflicts.some((x) =>
+                                            overlaps(x, b)
+                                          ))
+                                          ? " conflict"
+                                          : "")
+                                      }
+                                      key={b.id}
+                                      style={{
+                                        left:
+                                          "calc(" +
+                                          (l / span) * 100 +
+                                          "% + 3px)",
+                                        width:
+                                          "calc(" +
+                                          ((r - l) / span) * 100 +
+                                          "% - 6px)",
+                                      }}
+                                      onClick={() => openB(b)}
+                                      title={
+                                        b.guest + " · " + b.start + " – " + b.end
+                                      }
+                                    >
+                                      <b>{b.guest}</b>
+                                      <small>
+                                        {b.type === "block"
+                                          ? b.blockCategory || "Blocked"
+                                          : b.source || b.type}
+                                      </small>
+                                    </button>
+                                  );
+                                })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  {view === "Timeline" ? (
+                    <div className="legend">
+                      <span>
+                        <i className="direct" /> Direct reservation
+                      </span>
+                      <span>
+                        <i className="external" /> External reservation
+                      </span>
+                      <span>
+                        <i className="block" /> Blocked
+                      </span>
+                      <span>
+                        <i className="free" /> Available
+                      </span>
+                      <span>
+                        <i className="stopped" /> Stop sell
+                      </span>
+                      <span>
+                        <i className="restriction-key" /> Stay restriction
+                      </span>
+                      <span className="hint">
+                        Click any free date to add a reservation
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="legend">
+                      <span>
+                        <i className="free" /> Base nightly rate
+                      </span>
+                      <span>
+                        <i className="adjusted" /> Pricing rule applied
+                      </span>
+                      <span className="hint">
+                        Click a date to adjust its price or a property to edit
+                        base price and rules.
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+              {view === "Properties" && filtered.length > 0 && (
+                <div className="tablewrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Property</th>
+                        <th>Area</th>
+                        <th>Company</th>
+                        <th>Bedrooms</th>
+                        <th>Management</th>
+                        <th>Calendar link</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map((x) => (
+                        <tr key={x.id}>
+                          <td>
+                            <b>{x.name}</b>
+                          </td>
+                          <td>{x.area || "—"}</td>
+                          <td>{x.company || "—"}</td>
+                          <td>{x.bedrooms}</td>
+                          <td>
+                            <span className="tag">
+                              {x.mode === "manual" ? "Manual" : "External"}
+                            </span>
+                          </td>
+                          <td>{syncLabel(x)}</td>
+                          <td>
+                            <button
+                              className="secondary"
+                              onClick={() => openP(x)}
+                            >
+                              Edit
+                            </button>{" "}
+                            <button
+                              className="secondary"
+                              onClick={() => openCalendar(x)}
+                            >
+                              iCal
+                            </button>{" "}
+                            <button
+                              className="secondary"
+                              onClick={() => openPrice(x)}
+                            >
+                              Pricing
+                            </button>{" "}
+                            <button
+                              className="secondary"
+                              onClick={() => openBlock(x.id)}
+                            >
+                              Block
+                            </button>{" "}
+                            <button
+                              className="secondary"
+                              onClick={() => openRestriction(x.id)}
+                            >
+                              Restriction
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {view === "Calendar sync" && (
+                <>
+                  <div className="sync-intro">
+                    <div>
+                      <h2>Calendar connections</h2>
+                      <p>
+                        Syncs external iCal feeds directly on demand. Provider
+                        update delays may vary.
+                      </p>
+                    </div>
+                    <button
+                      className="primary"
+                      disabled={syncing || !ready}
+                      onClick={() => syncNow()}
+                    >
+                      {syncing ? "Refreshing…" : "Refresh all feeds"}
+                    </button>
+                  </div>
+                  <div className="tablewrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Property</th>
+                          <th>Import</th>
+                          <th>Last successful sync</th>
+                          <th>Imported stays</th>
+                          <th>Export</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((x) => (
+                          <tr key={x.id}>
+                            <td>
+                              <b>{x.name}</b>
+                              <small className="mutedblock">{x.area}</small>
+                            </td>
+                            <td>
+                              <span
+                                className={
+                                  "tag " +
+                                  (stale(x) ? "warn" : x.ical ? "ok" : "")
+                                }
+                              >
+                                {syncLabel(x)}
+                              </span>
+                              {data.calendar?.[x.id]?.error && (
+                                <small className="mutedblock wraperror">
+                                  {data.calendar[x.id].error}
+                                </small>
+                              )}
+                            </td>
+                            <td>{syncTime(data.calendar?.[x.id]?.lastSuccess)}</td>
+                            <td>{data.calendar?.[x.id]?.count || 0}</td>
+                            <td>
+                              <button
+                                className="secondary"
+                                onClick={() =>
+                                  x.exportToken ? copyFeed(x) : openCalendar(x)
+                                }
+                              >
+                                {copied === x.id
+                                  ? "Copied!"
+                                  : x.exportToken
+                                    ? "Copy iCal link"
+                                    : "Generate link"}
+                              </button>
+                            </td>
+                            <td>
+                              <button
+                                className="secondary"
+                                onClick={() => openCalendar(x)}
+                              >
+                                Configure
+                              </button>
+                              {x.ical && (
+                                <button
+                                  className="secondary"
+                                  disabled={syncing}
+                                  onClick={() => syncNow(x.id)}
+                                >
+                                  Sync
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+              {view === "Restrictions" && ready && (
+                <>
+                  <div className="sync-intro">
+                    <div>
+                      <h2>Booking restrictions</h2>
+                      <p>
+                        Apply to new or changed manual reservations. Stop sell
+                        also blocks availability in exported iCal; other
+                        restrictions are internal only.
+                      </p>
+                    </div>
+                    <button
+                      className="primary"
+                      onClick={() => openRestriction()}
+                    >
+                      + Add restriction
+                    </button>
+                  </div>
+                  <div className="tablewrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Property</th>
+                          <th>Restriction</th>
+                          <th>From</th>
+                          <th>Until (exclusive)</th>
+                          <th>Notes</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.flatMap((x) =>
+                          (x.restrictions || []).map((r) => (
+                            <tr key={r.id}>
+                              <td>
+                                <b>{x.name}</b>
+                              </td>
+                              <td>
+                                <span
+                                  className={
+                                    "tag " +
+                                    (r.kind === "stopSell" ? "warn" : "")
+                                  }
+                                >
+                                  {restrictionLabels[r.kind]}{" "}
+                                  {["minStay", "maxStay"].includes(r.kind)
+                                    ? r.nights + " nights"
+                                    : ""}
+                                </span>
+                              </td>
+                              <td>{r.start}</td>
+                              <td>{r.end}</td>
+                              <td>{r.notes || "—"}</td>
+                              <td>
+                                <button
+                                  className="secondary"
+                                  onClick={() => openRestriction(x.id, r)}
+                                >
+                                  Edit
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                    {filtered.every((x) => !x.restrictions?.length) && (
+                      <div className="empty">No restrictions yet.</div>
+                    )}
+                  </div>
+                </>
+              )}
+              {view === "Blocks" && ready && (
+                <>
+                  <div className="sync-intro">
+                    <div>
+                      <h2>Blocked units</h2>
+                      <p>
+                        Blocked nights are unavailable and excluded from
+                        occupied stays.
+                      </p>
+                    </div>
+                    <button className="primary" onClick={() => openBlock()}>
+                      + Block unit
+                    </button>
+                  </div>
+                  <div className="tablewrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Headline</th>
+                          <th>Property</th>
+                          <th>Category</th>
+                          <th>From</th>
+                          <th>Until (exclusive)</th>
+                          <th>Reason / notes</th>
+                          <th />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.bookings
+                          .filter(
+                            (b) =>
+                              b.type === "block" &&
+                              filtered.some((p) => p.id === b.property)
+                          )
+                          .sort((a, b) => a.start.localeCompare(b.start))
+                          .map((b) => (
+                            <tr key={b.id}>
+                              <td>
+                                <b>{b.guest}</b>
+                              </td>
+                              <td>
+                                {
+                                  data.properties.find(
+                                    (p) => p.id === b.property
+                                  )?.name
+                                }
+                              </td>
+                              <td>{b.blockCategory || "Blocked"}</td>
+                              <td>{b.start}</td>
+                              <td>{b.end}</td>
+                              <td>{b.notes || "—"}</td>
+                              <td>
+                                <button
+                                  className="secondary"
+                                  onClick={() => openB(b)}
+                                >
+                                  Edit
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                    {!data.bookings.some(
+                      (b) =>
+                        b.type === "block" &&
+                        filtered.some((p) => p.id === b.property)
+                    ) && <div className="empty">No blocked units yet.</div>}
+                  </div>
+                </>
+              )}
+              {view === "Reservations" && (
+                <div className="tablewrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Guest / Block</th>
+                        <th>Property</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Source</th>
+                        <th>Amount</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.bookings
+                        .filter((b) =>
+                          filtered.some((p) => p.id === b.property)
+                        )
+                        .sort((a, b) => a.start.localeCompare(b.start))
+                        .map((b) => (
+                          <tr key={b.id}>
+                            <td>
+                              <b>{b.guest}</b>
+                            </td>
+                            <td>
+                              {
+                                data.properties.find((p) => p.id === b.property)
+                                  ?.name
+                              }
+                            </td>
+                            <td>{b.start}</td>
+                            <td>{b.end}</td>
+                            <td>
+                              <span className="tag">
+                                {b.type === "block"
+                                  ? b.blockCategory || "Blocked"
+                                  : b.source || b.type}
+                              </span>
+                            </td>
+                            <td>{b.amount || "—"}</td>
+                            <td>
+                              <button
+                                className="secondary"
+                                onClick={() => openB(b)}
+                              >
+                                {b.imported ? "View" : "Edit"}
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                  {!data.bookings.length && data.properties.length > 0 && (
+                    <div className="empty">
+                      No reservations yet. Add your first reservation.
+                    </div>
+                  )}
+                </div>
+              )}
+              {!ready ? (
+                <div className="empty">Loading your workspace…</div>
+              ) : !data.properties.length ? (
+                <div className="empty">
+                  <div className="emptyicon">
+                    <Icons name="building" />
+                  </div>
+                  <h2>Add your first property</h2>
+                  <p>
+                    Start building your own availability calendar, or import
+                    from Vesta Live.
+                  </p>
+                  <div className="smallactions" style={{ justifyContent: "center" }}>
+                    <button className="primary" onClick={() => openP()}>
+                      <Icons name="plus" /> Add property
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => setView("Vesta Live")}
+                    >
+                      <Icons name="globe" /> Import from Vesta Live
+                    </button>
+                  </div>
+                  <button
+                    className="linkbtn"
+                    disabled={saving}
+                    onClick={demo}
+                  >
+                    Load sample data instead
+                  </button>
+                </div>
+              ) : !filtered.length ? (
+                <div className="empty">
+                  No properties match your filters.
+                </div>
+              ) : null}
+            </section>
+            {data.properties.length > 0 && (
+              <footer>
+                <span>
+                  All times and calendar dates use Cairo time. Check-out dates
+                  are not occupied nights.
+                </span>
+                <span>{saving ? "Saving…" : "Saved in browser"}</span>
+              </footer>
+            )}
+          </>
+        )}
+      </main>
+      {modal && (
+        <div className="overlay" onClick={() => !saving && setModal(null)}>
+          <div
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="dialoghead">
+              <h2>
+                {modal === "restriction"
+                  ? "Booking restriction"
+                  : modal === "calendar"
+                    ? "Calendar connection"
+                    : modal === "pricing"
+                      ? "Nightly pricing & rules"
+                      : modal === "property"
+                        ? data.properties.some((x) => x.id === p?.id)
+                          ? "Edit property"
+                          : "New property"
+                        : b?.type === "block"
+                          ? data.bookings.some((x) => x.id === b?.id)
+                            ? "Edit block"
+                            : "Block unit"
+                          : data.bookings.some((x) => x.id === b?.id)
+                            ? "Edit reservation"
+                            : "New reservation"}
+              </h2>
+              <button
+                className="iconbtn"
+                aria-label="Close"
+                onClick={() => setModal(null)}
+              >
+                <Icons name="close" />
+              </button>
+            </div>
+            {modal === "property" && p && (
+              <form onSubmit={saveP}>
+                <label>
+                  Property name
+                  <input
+                    required
+                    value={p.name}
+                    onChange={(e) => setP({ ...p, name: e.target.value })}
+                    placeholder="e.g. Apartment 101"
+                  />
+                </label>
+                <div className="formgrid">
+                  <label>
+                    Area
+                    <input
+                      value={p.area}
+                      onChange={(e) => setP({ ...p, area: e.target.value })}
+                      placeholder="New Cairo"
+                    />
+                  </label>
+                  <label>
+                    Company
+                    <input
+                      value={p.company}
+                      onChange={(e) => setP({ ...p, company: e.target.value })}
+                      placeholder="DIVIQ"
+                    />
+                  </label>
+                  <label>
+                    Bedrooms
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      required
+                      value={p.bedrooms}
+                      onChange={(e) =>
+                        setP({ ...p, bedrooms: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Management type
+                    <select
+                      value={p.mode}
+                      onChange={(e) =>
+                        setP({
+                          ...p,
+                          mode: e.target.value as Property["mode"],
+                        })
+                      }
+                    >
+                      <option value="manual">Manual</option>
+                      <option value="external">External partner</option>
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  iCal URL (optional)
+                  <input
+                    type="url"
+                    value={p.ical}
+                    onChange={(e) => setP({ ...p, ical: e.target.value })}
+                    placeholder="https://…"
+                  />
+                </label>
+                <div className="info">
+                  The system will import availability from this link when saved.
+                </div>
+                {formError && <div className="error">{formError}</div>}
+                <div className="dialogfoot">
+                  {data.properties.some((x) => x.id === p.id) && (
+                    <button
+                      type="button"
+                      className="danger"
+                      disabled={saving}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Delete this property and all its reservations?"
+                          )
+                        )
+                          void save({
+                            ...data,
+                            properties: data.properties.filter(
+                              (x) => x.id !== p.id
+                            ),
+                            bookings: data.bookings.filter(
+                              (x) => x.property !== p.id
+                            ),
+                          });
+                      }}
+                    >
+                      Delete property
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="primary" disabled={saving}>
+                    {saving ? "Saving…" : "Save property"}
+                  </button>
+                </div>
+              </form>
+            )}
+            {modal === "calendar" && p && (
+              <form onSubmit={saveP}>
+                <div className="info">
+                  <b>{p.name}</b> · {p.area || "Property"}
+                  <br />
+                  Import a public HTTPS iCalendar feed.
+                </div>
+                <label>
+                  Import iCal URL
+                  <input
+                    value={p.ical}
+                    onChange={(e) => setP({ ...p, ical: e.target.value })}
+                    placeholder="https://provider.example/calendar.ics"
+                  />
+                </label>
+                <p className="fine">
+                  Last sync: {syncTime(data.calendar?.[p.id]?.lastSuccess)} ·{" "}
+                  {syncLabel(p)}.
+                </p>
+                {formError && <div className="error">{formError}</div>}
+                <div className="dialogfoot">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="primary" disabled={saving}>
+                    Save connection
+                  </button>
+                </div>
+              </form>
+            )}
+            {modal === "pricing" && p && (
+              <form onSubmit={savePrice}>
+                <div className="info">
+                  <b>{p.name}</b> · Nightly rate
+                </div>
+                <div className="formgrid">
+                  <label>
+                    Base price per night
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      required
+                      value={p.basePrice ?? 0}
+                      onChange={(e) =>
+                        setP({ ...p, basePrice: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Currency
+                    <select
+                      value={p.currency || "EGP"}
+                      onChange={(e) => setP({ ...p, currency: e.target.value })}
+                    >
+                      {["EGP", "USD", "EUR", "AED", "GBP", "SAR"].map((x) => (
+                        <option key={x}>{x}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="ruleshead">
+                  <h3>Rule sets</h3>
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={addRule}
+                  >
+                    + Add rule
+                  </button>
+                </div>
+                {(p.rules || []).map((r) => (
+                  <div className="ruleitem" key={r.id}>
+                    <div>
+                      <b>{r.name}</b>
+                      <small>
+                        {r.start} — {r.end} ·{" "}
+                        {r.kind === "fixed"
+                          ? p.currency + " " + r.value
+                          : r.kind === "discount"
+                            ? "-" + r.value + "%"
+                            : "+" + r.value + "%"}
+                      </small>
+                    </div>
+                    <button
+                      className="secondary"
+                      type="button"
+                      onClick={() => setRule({ ...r })}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="danger"
+                      type="button"
+                      onClick={() => {
+                        setP({
+                          ...p,
+                          rules: p.rules?.filter((x) => x.id !== r.id),
+                        });
+                        if (rule?.id === r.id) setRule(null);
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                {rule && (
+                  <div className="ruleeditor">
+                    <label>
+                      Rule name
+                      <input
+                        value={rule.name}
+                        onChange={(e) =>
+                          setRule({ ...rule, name: e.target.value })
+                        }
+                      />
+                    </label>
+                    <div className="formgrid">
+                      <label>
+                        Start date
+                        <input
+                          type="date"
+                          value={rule.start}
+                          onChange={(e) =>
+                            setRule({ ...rule, start: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        End date (exclusive)
+                        <input
+                          type="date"
+                          value={rule.end}
+                          onChange={(e) =>
+                            setRule({ ...rule, end: e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Adjustment
+                        <select
+                          value={rule.kind}
+                          onChange={(e) =>
+                            setRule({
+                              ...rule,
+                              kind: e.target.value as Rule["kind"],
+                            })
+                          }
+                        >
+                          <option value="discount">Discount %</option>
+                          <option value="markup">Markup %</option>
+                          <option value="fixed">Fixed nightly rate</option>
+                        </select>
+                      </label>
+                      <label>
+                        Value
+                        <input
+                          type="number"
+                          min="0"
+                          max={rule.kind === "discount" ? 100 : undefined}
+                          step="0.01"
+                          value={rule.value}
+                          onChange={(e) =>
+                            setRule({ ...rule, value: Number(e.target.value) })
+                          }
+                        />
+                      </label>
+                    </div>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setRule(null)}
+                    >
+                      Cancel rule
+                    </button>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={commitRule}
+                    >
+                      Apply rule
+                    </button>
+                  </div>
+                )}
+                <p className="fine">
+                  Rules calculate against base price; the most recently added or
+                  edited matching rule wins.
+                </p>
+                {formError && <div className="error">{formError}</div>}
+                <div className="dialogfoot">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="primary" disabled={saving}>
+                    Save pricing
+                  </button>
+                </div>
+              </form>
+            )}
+            {modal === "restriction" && restriction && (
+              <form onSubmit={saveRestriction}>
+                <label>
+                  Property
+                  <select
+                    required
+                    value={restrictionProperty}
+                    onChange={(e) => setRestrictionProperty(e.target.value)}
+                  >
+                    {data.properties.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Restriction type
+                  <select
+                    value={restriction.kind}
+                    onChange={(e) =>
+                      setRestriction({
+                        ...restriction,
+                        kind: e.target.value as RestrictionKind,
+                      })
+                    }
+                  >
+                    {Object.entries(restrictionLabels).map(([k, v]) => (
+                      <option value={k} key={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="formgrid">
+                  <label>
+                    From date
+                    <input
+                      type="date"
+                      required
+                      value={restriction.start}
+                      onChange={(e) =>
+                        e.target.value &&
+                        setRestriction({
+                          ...restriction,
+                          start: e.target.value,
+                          end:
+                            restriction.end <= e.target.value
+                              ? add(e.target.value, 1)
+                              : restriction.end,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Until (exclusive)
+                    <input
+                      type="date"
+                      required
+                      min={add(restriction.start, 1)}
+                      value={restriction.end}
+                      onChange={(e) =>
+                        setRestriction({ ...restriction, end: e.target.value })
+                      }
+                    />
+                  </label>
+                </div>
+                {["minStay", "maxStay"].includes(restriction.kind) && (
+                  <label>
+                    Number of nights
+                    <input
+                      type="number"
+                      min="1"
+                      max="3650"
+                      step="1"
+                      required
+                      value={restriction.nights ?? 2}
+                      onChange={(e) =>
+                        setRestriction({
+                          ...restriction,
+                          nights: Number(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                )}
+                <label>
+                  Notes (optional)
+                  <textarea
+                    maxLength={1000}
+                    value={restriction.notes}
+                    onChange={(e) =>
+                      setRestriction({ ...restriction, notes: e.target.value })
+                    }
+                  />
+                </label>
+                {formError && <div className="error">{formError}</div>}
+                <div className="dialogfoot">
+                  {data.properties.some((x) =>
+                    x.restrictions?.some((r) => r.id === restriction.id)
+                  ) && (
+                    <button
+                      type="button"
+                      className="danger"
+                      disabled={saving}
+                      onClick={deleteRestriction}
+                    >
+                      Delete
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="primary" disabled={saving}>
+                    {saving ? "Saving…" : "Save restriction"}
+                  </button>
+                </div>
+              </form>
+            )}
+            {modal === "booking" && b?.imported && (
+              <div className="info">
+                <b>Imported reservation</b>
+                <p>
+                  {b.start} — {b.end}
+                </p>
+                <p>
+                  Read-only: update this reservation in its source calendar and
+                  refresh iCal.
+                </p>
+                <button className="primary" onClick={() => setModal(null)}>
+                  Close
+                </button>
+              </div>
+            )}
+            {modal === "booking" && b && !b.imported && (
+              <form onSubmit={saveB}>
+                <label>
+                  Property
+                  <select
+                    required
+                    value={b.property}
+                    onChange={(e) => setB({ ...b, property: e.target.value })}
+                  >
+                    {data.properties.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Reservation type
+                  <select
+                    value={b.type}
+                    onChange={(e) =>
+                      setB({
+                        ...b,
+                        type: e.target.value as Booking["type"],
+                        source:
+                          e.target.value === "external"
+                            ? "Partner"
+                            : e.target.value === "block"
+                              ? "Block"
+                              : "Direct",
+                        blockCategory:
+                          e.target.value === "block" ? "Maintenance" : undefined,
+                        guest:
+                          e.target.value === "block"
+                            ? "Maintenance"
+                            : b.type === "block"
+                              ? ""
+                              : b.guest,
+                      })
+                    }
+                  >
+                    <option value="direct">Direct reservation</option>
+                    <option value="external">
+                      External reservation (manual entry)
+                    </option>
+                    <option value="block">Block dates</option>
+                  </select>
+                </label>
+                {b.type === "block" && (
+                  <label>
+                    Block category
+                    <select
+                      value={b.blockCategory || "Other"}
+                      onChange={(e) =>
+                        setB({
+                          ...b,
+                          blockCategory: e.target.value,
+                          guest:
+                            !b.guest ||
+                            blockCategories.some((c) => c === b.guest)
+                              ? e.target.value
+                              : b.guest,
+                        })
+                      }
+                    >
+                      {blockCategories.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label>
+                  {b.type === "block" ? "Block headline" : "Guest name"}
+                  <input
+                    required
+                    value={b.guest}
+                    onChange={(e) => setB({ ...b, guest: e.target.value })}
+                    placeholder={
+                      b.type === "block" ? "Maintenance" : "Guest full name"
+                    }
+                  />
+                </label>
+                <div className="formgrid">
+                  <label>
+                    {b.type === "block" ? "From date" : "Check-in"}
+                    <input
+                      type="date"
+                      required
+                      value={b.start}
+                      onChange={(e) =>
+                        setB({
+                          ...b,
+                          start: e.target.value,
+                          end:
+                            b.end <= e.target.value
+                              ? add(e.target.value, 1)
+                              : b.end,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    {b.type === "block" ? "Until (exclusive)" : "Check-out"}
+                    <input
+                      type="date"
+                      required
+                      min={add(b.start, 1)}
+                      value={b.end}
+                      onChange={(e) => setB({ ...b, end: e.target.value })}
+                    />
+                  </label>
+                  {b.type !== "block" && (
+                    <>
+                      <label>
+                        Source
+                        <input
+                          value={b.source}
+                          onChange={(e) =>
+                            setB({ ...b, source: e.target.value })
+                          }
+                          placeholder="Direct / Airbnb / Partner"
+                        />
+                      </label>
+                      <label>
+                        Total amount
+                        <input
+                          value={b.amount}
+                          onChange={(e) =>
+                            setB({ ...b, amount: e.target.value })
+                          }
+                          placeholder="e.g. EGP 5,000"
+                        />
+                      </label>
+                    </>
+                  )}
+                </div>
+                <label>
+                  {b.type === "block" ? "Reason / notes" : "Notes"}
+                  <textarea
+                    value={b.notes}
+                    onChange={(e) => setB({ ...b, notes: e.target.value })}
+                  />
+                </label>
+                {formError && <div className="error">{formError}</div>}
+                <div className="dialogfoot">
+                  {data.bookings.some((x) => x.id === b.id) && (
+                    <button
+                      type="button"
+                      className="danger"
+                      disabled={saving}
+                      onClick={() => {
+                        if (confirm("Remove this reservation or block?"))
+                          void save({
+                            ...data,
+                            bookings: data.bookings.filter(
+                              (x) => x.id !== b.id
+                            ),
+                          });
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="primary" disabled={saving}>
+                    {saving
+                      ? "Saving…"
+                      : b.type === "block"
+                        ? "Save block"
+                        : "Save reservation"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
