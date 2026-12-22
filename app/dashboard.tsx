@@ -210,32 +210,117 @@ export default function Home() {
     type: "" | "ok" | "err";
     text: string;
   }>({ type: "", text: `Loaded ${(vestaSeed as VestaRow[]).length} Vesta properties` });
+  const [cloudSync, setCloudSync] = useState(false);
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
 
-  // Load PMS workspace from localStorage
-  useEffect(() => {
+  async function loadCloudWorkspace(silent = false) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Data;
-        if (Array.isArray(parsed.properties) && Array.isArray(parsed.bookings)) {
-          setData(parsed);
+      const r = await fetch("/api/workspace", { cache: "no-store" });
+      if (!r.ok) return false;
+      const remote = (await r.json()) as Data;
+      if (Array.isArray(remote.properties) && Array.isArray(remote.bookings)) {
+        setCloudSync(true);
+        if (!silent || remote.revision !== dataRef.current.revision) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
+          dataRef.current = remote;
+          setData(remote);
         }
+        return true;
       }
     } catch {
-      // Ignore corrupt storage
+      // Fall back to localStorage when cloud storage is unavailable
     }
-    setReady(true);
+    return false;
+  }
+
+  // Load PMS workspace from cloud (/api/workspace) with localStorage fallback + 10s cross-device sync
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const ok = await loadCloudWorkspace(false);
+      if (!ok && active) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as Data;
+            if (Array.isArray(parsed.properties) && Array.isArray(parsed.bookings)) {
+              dataRef.current = parsed;
+              setData(parsed);
+            }
+          }
+        } catch {
+          // Ignore corrupt storage
+        }
+      }
+      if (active) setReady(true);
+    })();
+
+    const poll = () => {
+      if (
+        document.visibilityState === "visible" &&
+        !modalRef.current &&
+        !savingRef.current
+      ) {
+        void loadCloudWorkspace(true);
+      }
+    };
+    const timer = setInterval(poll, 10000);
+    document.addEventListener("visibilitychange", poll);
+    window.addEventListener("focus", poll);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+      window.removeEventListener("focus", poll);
+    };
   }, []);
 
-  function persistWorkspace(next: Data): Data {
-    const saved: Data = {
+  async function persistWorkspace(next: Data): Promise<Data> {
+    const optimistic: Data = {
+      ...next,
+      revision: dataRef.current.revision || 0,
+    };
+    try {
+      const r = await fetch("/api/workspace", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(optimistic),
+      });
+      if (r.ok) {
+        const saved = (await r.json()) as Data;
+        setCloudSync(true);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+        dataRef.current = saved;
+        setData(saved);
+        return saved;
+      }
+      if (r.status === 409) {
+        const body = (await r.json()) as { error?: string; latest?: Data };
+        if (body.latest) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(body.latest));
+          dataRef.current = body.latest;
+          setData(body.latest);
+        }
+        throw new Error(body.error || "Data changed on another device.");
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("another device")) {
+        throw err;
+      }
+    }
+
+    // Fallback to localStorage if /api/workspace is not configured
+    const localSaved: Data = {
       ...next,
       revision: (next.revision || 0) + 1,
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-    dataRef.current = saved;
-    setData(saved);
-    return saved;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(localSaved));
+    dataRef.current = localSaved;
+    setData(localSaved);
+    return localSaved;
   }
 
   async function save(next: Data) {
@@ -243,7 +328,7 @@ export default function Home() {
     setFormError("");
     setError("");
     try {
-      persistWorkspace(next);
+      await persistWorkspace(next);
       setModal(null);
       setNotice("Changes saved");
       setTimeout(() => setNotice(""), 3000);
@@ -292,7 +377,7 @@ export default function Home() {
           ...(res.calendar || {}),
         },
       };
-      persistWorkspace(next);
+      await persistWorkspace(next);
 
       const errs = Object.values(res.calendar || {})
         .map((s) => s.error)
@@ -460,7 +545,7 @@ export default function Home() {
     }
 
     nextProps.sort((a, b) => a.name.localeCompare(b.name));
-    persistWorkspace({ ...data, properties: nextProps });
+    void persistWorkspace({ ...data, properties: nextProps });
     setNotice(`Imported ${added} new & updated ${updated} Vesta properties in PMS`);
     setTimeout(() => setNotice(""), 4000);
   }
@@ -869,7 +954,7 @@ export default function Home() {
         ) {
           throw new Error("Invalid backup file.");
         }
-        persistWorkspace({
+        void persistWorkspace({
           ...data,
           properties: parsed.properties,
           bookings: parsed.bookings,
@@ -2139,7 +2224,13 @@ export default function Home() {
                   All times and calendar dates use Cairo time. Check-out dates
                   are not occupied nights.
                 </span>
-                <span>{saving ? "Saving…" : "Saved in browser"}</span>
+                <span>
+                  {saving
+                    ? "Saving…"
+                    : cloudSync
+                      ? "Cloud synced (live across team)"
+                      : "Saved in browser"}
+                </span>
               </footer>
             )}
           </>
