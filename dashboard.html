@@ -478,9 +478,21 @@
     <section class="scrape-bar" aria-label="Real-time Vesta Scraper">
       <div class="scrape-fields">
         <div class="field">
+          <label for="scrapeFromDate">Check-in</label>
+          <input type="date" id="scrapeFromDate" />
+        </div>
+        <div class="field">
+          <label for="scrapeToDate">Check-out</label>
+          <input type="date" id="scrapeToDate" />
+        </div>
+        <div class="field" style="min-width: 90px;">
+          <label for="scrapeGuests">Guests</label>
+          <input type="number" id="scrapeGuests" min="1" max="20" value="2" />
+        </div>
+        <div class="field">
           <label for="scrapeLocation">Destination</label>
           <select id="scrapeLocation">
-            <option value="all">All Destinations (119 Properties)</option>
+            <option value="all">All Destinations</option>
             <option value="cairo">Cairo</option>
             <option value="el-gouna">El Gouna</option>
             <option value="soma-bay">Soma Bay</option>
@@ -490,6 +502,7 @@
       </div>
       <div class="scrape-actions">
         <span class="scrape-status" id="scrapeStatus">Ready to fetch live Vesta prices</span>
+        <button class="btn" id="scrapeAllBtn" type="button">Scrape All (No Filters)</button>
         <button class="btn btn-primary" id="scrapeNowBtn" type="button">Scrape Now (Real-Time)</button>
       </div>
     </section>
@@ -896,24 +909,43 @@
       URL.revokeObjectURL(url);
     });
 
-    async function runLiveScrape() {
-      const btn = $("scrapeNowBtn");
-      const status = $("scrapeStatus");
-      const location = $("scrapeLocation").value || "all";
-
+    // Default scrape dates (tomorrow -> +3 nights)
+    (function initScrapeDefaults() {
       const d1 = new Date();
       d1.setDate(d1.getDate() + 1);
       const d2 = new Date();
       d2.setDate(d2.getDate() + 4);
       const fmt = (d) => d.toISOString().slice(0, 10);
-      const fromDate = fmt(d1);
-      const toDate = fmt(d2);
-      const guests = 1;
+      $("scrapeFromDate").value = fmt(d1);
+      $("scrapeToDate").value = fmt(d2);
+    })();
+
+    async function runLiveScrape(includeAll = false) {
+      const btn = $("scrapeNowBtn");
+      const allBtn = $("scrapeAllBtn");
+      const status = $("scrapeStatus");
+      const fromDate = $("scrapeFromDate").value;
+      const toDate = $("scrapeToDate").value;
+      const guests = includeAll ? 1 : (parseInt($("scrapeGuests").value, 10) || 2);
+      const location = $("scrapeLocation").value || "all";
+
+      if (!includeAll && (!fromDate || !toDate || toDate <= fromDate)) {
+        status.className = "scrape-status err";
+        status.textContent = "Check-out date must be after check-in date.";
+        return;
+      }
 
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner"></span> Scraping Vesta...';
+      allBtn.disabled = true;
+      if (includeAll) {
+        allBtn.innerHTML = '<span class="spinner"></span> Scraping All...';
+      } else {
+        btn.innerHTML = '<span class="spinner"></span> Scraping Vesta...';
+      }
       status.className = "scrape-status";
-      status.textContent = "Fetching all properties from vesta-hospitality.com...";
+      status.textContent = includeAll
+        ? "Fetching ALL properties from vesta-hospitality.com (no filters)..."
+        : "Fetching live prices from vesta-hospitality.com...";
 
       try {
         const targets = location === "all" ? ["cairo", "el-gouna", "soma-bay", "dubai"] : [location];
@@ -927,7 +959,7 @@
                 to_date: toDate,
                 guests,
                 location: loc,
-                include_unavailable: true,
+                include_unavailable: includeAll,
               }),
             });
             const data = await resp.json();
@@ -959,7 +991,9 @@
         initData(merged);
         const availCount = merged.filter((r) => r.available).length;
         status.className = "scrape-status ok";
-        status.textContent = `Live update: ${merged.length} properties (${availCount} with live prices)`;
+        status.textContent = includeAll
+          ? `Live update: ${merged.length} total properties (${availCount} with live prices)`
+          : `Live update: ${merged.length} available apartments fetched just now`;
       } catch (err) {
         status.className = "scrape-status err";
         const isFile = window.location.protocol === "file:";
@@ -968,11 +1002,14 @@
           : `Scrape failed: ${err.message}`;
       } finally {
         btn.disabled = false;
+        allBtn.disabled = false;
         btn.textContent = "Scrape Now (Real-Time)";
+        allBtn.textContent = "Scrape All (No Filters)";
       }
     }
 
-    $("scrapeNowBtn").addEventListener("click", runLiveScrape);
+    $("scrapeNowBtn").addEventListener("click", () => runLiveScrape(false));
+    $("scrapeAllBtn").addEventListener("click", () => runLiveScrape(true));
 
     // Boot: when served via HTTP(S), try /api/data first; otherwise fall back to vesta_data.js or vesta_apartments.json
     (async function boot() {
