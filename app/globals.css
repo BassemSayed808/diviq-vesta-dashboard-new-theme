@@ -16,8 +16,8 @@
 :root{background:#fafafa;color:#111113;--burgundy:#7a1e38;--border:#e6e2e4;--muted:#6e6a70}
 body{background:#fafafa;color:#111113}
 .sidebar{background:#111113;border-right:1px solid #242429;padding:24px 16px 20px}
-.brand-logo-wrap{background:#ffffff;border-radius:12px;padding:10px 14px;margin:0 2px 28px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,0.22)}
-.brand-logo-wrap img{width:100%;max-width:158px;height:auto;display:block;object-fit:contain}
+.brand-logo-wrap{background:#ffffff;border-radius:12px;padding:14px 16px;margin:0 0 24px;display:flex;align-items:center;justify-content:center;border-bottom:3px solid #7a1e38;box-shadow:0 6px 18px rgba(0,0,0,0.28)}
+.brand-logo-wrap img{width:100%;max-width:172px;height:auto;display:block;object-fit:contain}
 .nav{border-radius:9px;color:#c7c4ca;font-weight:500;transition:background .15s,color .15s}
 .nav.active{background:linear-gradient(135deg,#7a1e38,#932847);color:#ffffff;box-shadow:0 4px 12px rgba(122,30,56,0.35)}
 .nav:hover:not(.active){background:#1f1f24;color:#ffffff}

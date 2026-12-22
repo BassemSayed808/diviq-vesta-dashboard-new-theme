@@ -191,6 +191,7 @@ export default function Home() {
   const [propQuery, setPropQuery] = useState("");
   const [amountManual, setAmountManual] = useState(false);
   const [amountHint, setAmountHint] = useState("");
+  const priceReqIdRef = useRef(0);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const dataRef = useRef<Data>(data);
   dataRef.current = data;
@@ -789,6 +790,122 @@ export default function Home() {
     };
   }
 
+  function inferVestaLocation(prop?: Property): string {
+    if (!prop) return "all";
+    const text = `${prop.area} ${prop.name}`.toLowerCase();
+    if (text.includes("gouna")) return "el-gouna";
+    if (text.includes("soma")) return "soma-bay";
+    if (text.includes("dubai") || text.includes("marina") || text.includes("downtown"))
+      return "dubai";
+    const seedMatch = vestaRows.find(
+      (r) =>
+        `vesta-${r.id}` === prop.id ||
+        r.name.toLowerCase().trim() === prop.name.toLowerCase().trim()
+    );
+    if (seedMatch?.destination) {
+      const d = seedMatch.destination.toLowerCase();
+      if (d.includes("cairo")) return "cairo";
+      if (d.includes("gouna")) return "el-gouna";
+      if (d.includes("soma")) return "soma-bay";
+      if (d.includes("dubai")) return "dubai";
+    }
+    if (
+      text.includes("cairo") ||
+      text.includes("zayed") ||
+      text.includes("heliopolis") ||
+      text.includes("teseen") ||
+      text.includes("rehab") ||
+      text.includes("cfc") ||
+      text.includes("mirada")
+    ) {
+      return "cairo";
+    }
+    return "all";
+  }
+
+  async function fetchLiveBookingPrice(
+    propId: string,
+    startDate: string,
+    endDate: string
+  ) {
+    if (!propId || !startDate || !endDate || endDate <= startDate) return;
+    const reqId = ++priceReqIdRef.current;
+    const prop = dataRef.current.properties.find((x) => x.id === propId);
+    const nights = Math.max(1, diff(startDate, endDate));
+    setAmountHint(`Fetching live Vesta price (${nights} night${nights > 1 ? "s" : ""})…`);
+
+    try {
+      const loc = inferVestaLocation(prop);
+      const targets =
+        loc === "all" ? ["cairo", "el-gouna", "soma-bay", "dubai"] : [loc];
+      const responses = await Promise.all(
+        targets.map(async (l) => {
+          const r = await fetch("/api/vesta/scrape", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from_date: startDate,
+              to_date: endDate,
+              guests: 1,
+              location: l,
+              include_unavailable: true,
+            }),
+          });
+          if (!r.ok) return [] as VestaRow[];
+          const payload = (await r.json()) as { rows?: VestaRow[] };
+          return payload.rows || [];
+        })
+      );
+
+      if (reqId !== priceReqIdRef.current) return;
+
+      const rows = responses.flat();
+      const match = rows.find(
+        (r) =>
+          `vesta-${r.id}` === propId ||
+          (prop &&
+            r.name.toLowerCase().trim() === prop.name.toLowerCase().trim())
+      );
+
+      if (match && match.price_per_night != null && match.price_per_night > 0) {
+        const useEgp = (prop?.currency || vestaCurrency) === "EGP";
+        const nightly = useEgp
+          ? Math.round(match.price_per_night * vestaEgpRate)
+          : match.price_per_night;
+        const total = Math.round(nightly * nights * 100) / 100;
+        const cur = useEgp ? "EGP" : match.currency || "USD";
+        const amountStr = `${cur} ${total.toLocaleString("en-US")}`;
+        setB((prev) =>
+          prev && prev.property === propId ? { ...prev, amount: amountStr } : prev
+        );
+        setAmountHint(
+          `Live from Vesta: ${nights} night(s) × ${cur} ${nightly.toLocaleString("en-US")}/night`
+        );
+        return;
+      }
+
+      // Fallback to PMS pricing if Vesta returned no live price for those dates
+      const fallback = computeAutoAmount(propId, startDate, endDate);
+      if (fallback.amount) {
+        setB((prev) =>
+          prev && prev.property === propId
+            ? { ...prev, amount: fallback.amount }
+            : prev
+        );
+        setAmountHint(fallback.hint);
+      } else {
+        setB((prev) =>
+          prev && prev.property === propId ? { ...prev, amount: "" } : prev
+        );
+        setAmountHint("Vesta: No live price / unavailable for these dates.");
+      }
+    } catch {
+      if (reqId !== priceReqIdRef.current) return;
+      const fallback = computeAutoAmount(propId, startDate, endDate);
+      setAmountHint(fallback.hint || "Could not reach Vesta live pricing.");
+    }
+  }
+
   const openB = (x?: Booking, pid?: string, d?: string) => {
     if (!data.properties.length) {
       openP();
@@ -807,6 +924,7 @@ export default function Home() {
       setB({ ...draft, amount: calc.amount });
       setAmountManual(false);
       setAmountHint(calc.hint);
+      void fetchLiveBookingPrice(targetId, draft.start, draft.end);
     }
     setFormError("");
     setModal("booking");
@@ -2832,6 +2950,7 @@ export default function Home() {
                                 amount: calc.amount,
                               });
                               setAmountHint(calc.hint);
+                              void fetchLiveBookingPrice(pr.id, b.start, b.end);
                             } else {
                               setB({ ...b, property: pr.id });
                             }
@@ -2933,6 +3052,11 @@ export default function Home() {
                             amount: calc.amount,
                           });
                           setAmountHint(calc.hint);
+                          void fetchLiveBookingPrice(
+                            b.property,
+                            nextStart,
+                            nextEnd
+                          );
                         } else {
                           setB({ ...b, start: nextStart, end: nextEnd });
                         }
@@ -2956,6 +3080,11 @@ export default function Home() {
                           );
                           setB({ ...b, end: nextEnd, amount: calc.amount });
                           setAmountHint(calc.hint);
+                          void fetchLiveBookingPrice(
+                            b.property,
+                            b.start,
+                            nextEnd
+                          );
                         } else {
                           setB({ ...b, end: nextEnd });
                         }
@@ -2975,7 +3104,29 @@ export default function Home() {
                         />
                       </label>
                       <label>
-                        Total amount
+                        Total amount{" "}
+                        <button
+                          type="button"
+                          className="linkbtn"
+                          style={{
+                            display: "inline",
+                            marginLeft: 6,
+                            fontSize: 11,
+                            color: "#7a1e38",
+                            background: "none",
+                            padding: 0,
+                          }}
+                          onClick={() => {
+                            setAmountManual(false);
+                            void fetchLiveBookingPrice(
+                              b.property,
+                              b.start,
+                              b.end
+                            );
+                          }}
+                        >
+                          ↻ Fetch Vesta
+                        </button>
                         <input
                           value={b.amount}
                           onChange={(e) => {
