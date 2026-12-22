@@ -189,6 +189,8 @@ export default function Home() {
   const [restriction, setRestriction] = useState<Restriction | null>(null);
   const [restrictionProperty, setRestrictionProperty] = useState("");
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const dataRef = useRef<Data>(data);
+  dataRef.current = data;
 
   // Vesta Live state
   const [vestaRows, setVestaRows] = useState<VestaRow[]>(
@@ -231,6 +233,7 @@ export default function Home() {
       revision: (next.revision || 0) + 1,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    dataRef.current = saved;
     setData(saved);
     return saved;
   }
@@ -255,13 +258,14 @@ export default function Home() {
     }
   }
 
-  async function syncNow(pid?: string) {
+  async function syncNow(pid?: string, overrideData?: Data) {
     setSyncing(true);
     setError("");
     try {
+      const current = overrideData || dataRef.current;
       const targets = pid
-        ? data.properties.filter((x) => x.id === pid)
-        : data.properties;
+        ? current.properties.filter((x) => x.id === pid)
+        : current.properties;
       const r = await fetch("/api/calendar/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -276,20 +280,30 @@ export default function Home() {
       if (!r.ok || !res.ok) throw new Error(res.error || "Sync failed.");
 
       const syncedIds = new Set(targets.map((x) => x.id));
-      const keptBookings = data.bookings.filter(
+      const latest = dataRef.current;
+      const keptBookings = latest.bookings.filter(
         (bk) => !(bk.imported && syncedIds.has(bk.property))
       );
       const next: Data = {
-        ...data,
+        ...latest,
         bookings: [...keptBookings, ...(res.imported || [])],
         calendar: {
-          ...(data.calendar || {}),
+          ...(latest.calendar || {}),
           ...(res.calendar || {}),
         },
       };
       persistWorkspace(next);
-      setNotice("Calendar refresh finished. Review feed status.");
-      setTimeout(() => setNotice(""), 4000);
+
+      const errs = Object.values(res.calendar || {})
+        .map((s) => s.error)
+        .filter(Boolean);
+      if (errs.length) {
+        setError(`iCal sync warning: ${errs[0]}`);
+      } else {
+        const count = (res.imported || []).length;
+        setNotice(`iCal synced: ${count} booked stay(s) imported.`);
+        setTimeout(() => setNotice(""), 4000);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sync failed.");
     } finally {
@@ -713,15 +727,21 @@ export default function Home() {
   const saveP = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!p || !p.name.trim()) return;
-    const changed = p.ical !== data.properties.find((x) => x.id === p.id)?.ical;
-    const ok = await save({
+    const savedProp = { ...p, name: p.name.trim(), ical: p.ical.trim() };
+    const changed =
+      savedProp.ical !==
+      data.properties.find((x) => x.id === p.id)?.ical;
+    const nextData: Data = {
       ...data,
       properties: [
         ...data.properties.filter((x) => x.id !== p.id),
-        { ...p, name: p.name.trim(), ical: p.ical.trim() },
+        savedProp,
       ].sort((a, b) => a.name.localeCompare(b.name)),
-    });
-    if (ok && changed && p.ical.trim()) void syncNow(p.id);
+    };
+    const ok = await save(nextData);
+    if (ok && changed && savedProp.ical) {
+      void syncNow(savedProp.id, nextData);
+    }
   };
   const saveB = (e: React.FormEvent) => {
     e.preventDefault();
