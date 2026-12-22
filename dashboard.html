@@ -502,6 +502,7 @@
       </div>
       <div class="scrape-actions">
         <span class="scrape-status" id="scrapeStatus">Ready to fetch live Vesta prices</span>
+        <button class="btn" id="scrapeAllBtn" type="button">Scrape All (No Filters)</button>
         <button class="btn btn-primary" id="scrapeNowBtn" type="button">Scrape Now (Real-Time)</button>
       </div>
     </section>
@@ -919,24 +920,32 @@
       $("scrapeToDate").value = fmt(d2);
     })();
 
-    async function runLiveScrape() {
+    async function runLiveScrape(includeAll = false) {
       const btn = $("scrapeNowBtn");
+      const allBtn = $("scrapeAllBtn");
       const status = $("scrapeStatus");
       const fromDate = $("scrapeFromDate").value;
       const toDate = $("scrapeToDate").value;
-      const guests = parseInt($("scrapeGuests").value, 10) || 2;
+      const guests = includeAll ? 1 : (parseInt($("scrapeGuests").value, 10) || 2);
       const location = $("scrapeLocation").value || "all";
 
-      if (!fromDate || !toDate || toDate <= fromDate) {
+      if (!includeAll && (!fromDate || !toDate || toDate <= fromDate)) {
         status.className = "scrape-status err";
         status.textContent = "Check-out date must be after check-in date.";
         return;
       }
 
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner"></span> Scraping Vesta...';
+      allBtn.disabled = true;
+      if (includeAll) {
+        allBtn.innerHTML = '<span class="spinner"></span> Scraping All...';
+      } else {
+        btn.innerHTML = '<span class="spinner"></span> Scraping Vesta...';
+      }
       status.className = "scrape-status";
-      status.textContent = "Fetching live prices from vesta-hospitality.com...";
+      status.textContent = includeAll
+        ? "Fetching ALL properties from vesta-hospitality.com (no filters)..."
+        : "Fetching live prices from vesta-hospitality.com...";
 
       try {
         const targets = location === "all" ? ["cairo", "el-gouna", "soma-bay", "dubai"] : [location];
@@ -950,6 +959,7 @@
                 to_date: toDate,
                 guests,
                 location: loc,
+                include_unavailable: includeAll,
               }),
             });
             const data = await resp.json();
@@ -960,11 +970,18 @@
           })
         );
 
-        const merged = responses.flat();
+        const byId = new Map();
+        for (const r of responses.flat()) {
+          if (!byId.has(r.id) || (r.available && !byId.get(r.id).available)) {
+            byId.set(r.id, r);
+          }
+        }
+        const merged = Array.from(byId.values());
         merged.sort((a, b) => {
           const da = a.destination || "ZZZ";
           const db = b.destination || "ZZZ";
           if (da !== db) return da.localeCompare(db);
+          if (a.available !== b.available) return a.available ? -1 : 1;
           const pa = a.price_per_night ?? Infinity;
           const pb = b.price_per_night ?? Infinity;
           if (pa !== pb) return pa - pb;
@@ -972,8 +989,11 @@
         });
 
         initData(merged);
+        const availCount = merged.filter((r) => r.available).length;
         status.className = "scrape-status ok";
-        status.textContent = `Live update: ${merged.length} apartments fetched just now`;
+        status.textContent = includeAll
+          ? `Live update: ${merged.length} total properties (${availCount} with live prices)`
+          : `Live update: ${merged.length} available apartments fetched just now`;
       } catch (err) {
         status.className = "scrape-status err";
         const isFile = window.location.protocol === "file:";
@@ -982,11 +1002,14 @@
           : `Scrape failed: ${err.message}`;
       } finally {
         btn.disabled = false;
+        allBtn.disabled = false;
         btn.textContent = "Scrape Now (Real-Time)";
+        allBtn.textContent = "Scrape All (No Filters)";
       }
     }
 
-    $("scrapeNowBtn").addEventListener("click", runLiveScrape);
+    $("scrapeNowBtn").addEventListener("click", () => runLiveScrape(false));
+    $("scrapeAllBtn").addEventListener("click", () => runLiveScrape(true));
 
     // Boot: when served via HTTP(S), try /api/data first; otherwise fall back to vesta_data.js or vesta_apartments.json
     (async function boot() {

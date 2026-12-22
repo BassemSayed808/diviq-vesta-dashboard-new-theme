@@ -1,11 +1,120 @@
 ﻿id,sku,name,destination,area,bedrooms,available,price_per_night,total_price,currency,from_date,to_date,nights,guests,url
 9532,3963874,VESTA –  Luxury Studio – New Cairo (II),Cairo,New Cairo City,Studio,True,71.0,213.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-studio-new-cairo-ii/
+33690,4575866,VESTA  – Luxury APT – 3BR – South Teseen (II),Cairo,New Cairo City,Three Bedroom,True,80.0,240.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-south-teseen-ii/
 10409,4019256,VESTA – Luxury APT – 2BR – Heliopolis,Cairo,Al Golf,Two Bedroom,True,85.0,255.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-heliopolis/
 33809,4576227,VESTA  – Luxury APT – 2BR – Zayed City (II),Cairo,Sheikh Zayed City,Two Bedroom,True,94.0,282.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-2br-zayed-city-ii/
-39346,5614333,Luxury APT – 2BR – La Mirada (IV),Cairo,New Cairo City,Two Bedroom,True,98.0,294.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/luxury-apt-2br-la-mirada-iv/
 33824,4576236,VESTA  – Luxury APT – 3BR – Zayed City (II),Cairo,Sheikh Zayed City,Three Bedroom,True,103.0,309.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-zayed-city-ii/
 33815,4576230,VESTA  – Luxury APT – 3BR – Zayed City (IV),Cairo,Sheikh Zayed City,Three Bedroom,True,103.0,309.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-zayed-city-iv/
 33830,4576243,Luxury Duplex – 3BR – Zayed City (II),Cairo,Sheikh Zayed City,Three Bedroom,True,116.0,348.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-duplex-3br-zayed-city-i/
 43704,5984859,VESTA Luxury APT – 2Br – cfc (xc),Cairo,New Cairo City,Two Bedroom,True,120.0,360.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xc/
-6865,3890457,VESTA – Luxury Duplex APT – 4BR – Nasr City,Cairo,Al Manteqah Al Oula,Four Bedroom,True,129.0,387.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-duplex-apt-4br-nasr-city/
 5825,3501277,VESTA – Luxury APT – 3BR – La Mirada,Cairo,New Cairo City,Three Bedroom,True,174.0,522.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-la-mirada/
+39346,5614333,Luxury APT – 2BR – La Mirada (IV),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/luxury-apt-2br-la-mirada-iv/
+39308,5653329,Luxury APT – 2BR – South Teseen (I),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/luxury-apt-2br-south-teseen-i/
+39325,5653298,Luxury APT – 3BR – South Teseen (I),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/luxury-apt-3br-south-teseen-i/
+52122,6945555,VESTA  – Luxury APT – 1BR – Rehab City,Cairo,New Cairo City,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-rehab-city/
+52142,6945742,VESTA  – Luxury APT – 2BR – Downtown (I),Cairo,Cairo,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-downtown-i/
+10416,4019771,VESTA  – Luxury APT – 2BR – Gardenia Residence,Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-gardenia-residence/
+28781,4240105,VESTA  – Luxury APT – 2BR – La Mirada (I),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-la-mirada-i/
+29280,4375959,VESTA  – Luxury APT – 2BR – La Mirada (II),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-la-mirada-ii/
+4761,3161469,VESTA  – Luxury APT – 2BR – Merghany,Cairo,Al Golf,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-merghany/
+33692,4575873,VESTA  – Luxury APT – 2BR – South Teseen (II),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-2br-south-teseen-ii/
+33696,4575874,VESTA  – Luxury APT – 2BR – South Teseen (III),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-2br-south-teseen-iii/
+32657,4452137,VESTA  – Luxury APT – 2BR – Village Gate,Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-2br-village-gate/
+35132,4598811,VESTA  – Luxury APT – 2BR – Zamalek (II),Cairo,Giza,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-zamalek-ii/
+33812,4576228,VESTA  – Luxury APT – 2BR – Zayed City (I),Cairo,Sheikh Zayed City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-2br-zayed-city-i/
+17842,4151318,VESTA  – Luxury APT – 3BR – Agouza,Cairo,Giza,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-dokki-ii/
+6928,3921835,VESTA  – Luxury APT – 3BR – New Cairo (II),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-new-cairo-ii/
+39962,5859797,VESTA  – Luxury APT – 3BR – New Cairo (XXX),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-new-cairo-xxx/
+33684,4575864,VESTA  – Luxury APT – 3BR – South Teseen (III),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-south-teseen-iii/
+33820,4576235,VESTA  – Luxury APT – 3BR – Zayed City (I),Cairo,Sheikh Zayed City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-zayed-city-i/
+33818,4576233,VESTA  – Luxury APT – 3BR – Zayed City (III),Cairo,Sheikh Zayed City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-zayed-city-iii/
+32654,4452073,VESTA  – Luxury APT – 4BR – Agouza (I),Cairo,Giza,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-4br-agouza-i/
+52168,6914614,VESTA  – Luxury APT – 4BR – Agouza (II),Cairo,Giza,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-4br-agouza-ii/
+31646,4427891,VESTA  – Luxury APT – 4BR – New Cairo (II),Cairo,New Cairo City,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-4br-new-cairo-ii/
+31649,4427903,VESTA  – Luxury APT – 4BR – New Cairo (III),Cairo,New Cairo City,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-4br-new-cairo-iii/
+33827,4576240,VESTA  – Luxury Duplex – 3BR – Zayed City I,Cairo,Sheikh Zayed City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-duplex-3br-zayed-city-ii/
+32660,4489729,VESTA  – Luxury apt – 2BR – CFC (XII),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xii/
+10954,4071835,VESTA – Luxury APT – 1BR – Lake View Residence,Cairo,New Cairo City,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-lake-view-residence/
+5684,3566713,VESTA – Luxury APT – 1BR – Mountain View Residence,Cairo,New Cairo City,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-mountain-view-residence/
+5617,3501282,VESTA – Luxury APT – 2BR – Cfc (XVIII),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xviii/
+36747,4764041,VESTA – Luxury APT – 2BR – La Mirada (III),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-la-mirada-iii/
+10374,4007540,VESTA – Luxury APT – 2BR – New Cairo (II),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-new-cairo-ii-2/
+6974,3922593,VESTA – Luxury APT – 3BR – New Cairo (I),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-new-cairo-i/
+9546,3964027,VESTA – Luxury APT – 3BR – New Cairo (V),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-new-cairo-v/
+9567,3972010,VESTA – Luxury APT- 1BR- AEON Tower,Cairo,Sheikh Zayed City,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-aeon-tower/
+10943,4071828,VESTA – Luxury APT- 3BR – Cfc  (Xli),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-xli/
+6542,3825826,VESTA – Luxury Apartment – 2BR – Heliopolis,Cairo,Almazah,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apartment-2br-almaza/
+6501,3821021,VESTA – Luxury Apt – 2BR – CFC (xxxv),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xxxv/
+6526,3823595,VESTA – Luxury Apt – 2Br – CFC (XXXIV),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xxxiv/
+39791,5682876,VESTA – Luxury Apt – 3BR – CFC (XLVI),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-xlvi/
+42560,5975460,VESTA – Luxury Apt- 3br – cfc (xlix),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-xlix/
+39982,5929236,VESTA – Luxury Apt- 3br – cfc (xlvii),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-xlvii/
+42580,5975454,VESTA – Luxury Apt- 3br – cfc (xlviii),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-xlviii/
+6865,3890457,VESTA – Luxury Duplex APT – 4BR – Nasr City,Cairo,Al Manteqah Al Oula,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-duplex-apt-4br-nasr-city/
+6565,3828882,VESTA – Luxury Nile View APT – 2BR – Maadi (II),Cairo,Al Basatine,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-nile-view-apt-2br-maadi-ii/
+6558,3828881,VESTA – Luxury Nile View APT – 2BR – Maadi (III),Cairo,Al Basatine,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-nile-view-apt-2br-maadi-iii/
+6911,3903363,VESTA – Luxury Roof APT – 2BR – New Cairo (IV),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-roof-apt-2br-new-cairo-iv/
+9539,3963875,VESTA – Luxury Studio – New Cairo (I),Cairo,New Cairo City,Studio,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-studio-new-cairo-i/
+6994,3922791,VESTA – Luxury Villa – 4BR – EL Sheikh Zayed,Cairo,6th Of October City,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-4br-palm-hills-residence/
+9581,3998419,VESTA – Luxury Villa – 6BR – New Cairo,Cairo,New Cairo City,Six Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-4br-new-cairo-2/
+5154,3277323,VESTA – Luxury apt – 2BR – CFC (II),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-ii/
+5208,3501279,Vesta – Luxury APT – 2BR – cfc (xv),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xv/
+5223,3501280,Vesta – Luxury Apt – 2BR – CFC (XVI),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xvi/
+5029,3161471,Vesta – Luxury Apt – 2Br – Cfc (I),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-i/
+6004,3628429,Vesta – Luxury Apt – 2Br – Cfc (XXV),Cairo,New Cairo City,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xxv/
+10950,4071829,Vesta – Luxury Apt – 3BR – CFC (XLII),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-cfc-xlii/
+5474,3358430,Vesta – Luxury apt – 3Br – Cfc (IV),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-iv/
+20507,3412196,Vesta – Luxury apt – 3Br – Cfc (X),Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-cfc-x/
+48225,6517779,vesta luxury apt- 4br – new cairo lxxviii,Cairo,New Cairo City,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-4br-new-cairo-lxxviii/
+48205,6517782,vesta – luxury apt – 3br – new cairo lxxvii,Cairo,New Cairo City,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-new-cairo-lxxvii/
+44884,6349857,VESTA – Luxury APT -1BR- Hera Tower,Dubai,1616,One Bedroom,True,174.0,522.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-hera-tower/
+6491,3812510,VESTA – Luxury Apt – 2Br – Riviera,Dubai,Dubai Dubai,Two Bedroom,True,410.0,1230.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-riviera/
+6475,3812509,VESTA – Luxury APT – 2BR – Arjan,Dubai,Dubai Dubai,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-arjan/
+37779,5296598,VESTA – Luxury Studio – Hera tower,Dubai,Dubai Dubai,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-dubai-residence-luxury-studio-hera-tower/
+10915,4051972,VESTA – Luxury Studio – Riviera,Dubai,Dubai Dubai,Studio,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-studio-riviera/
+32241,4437935,VESTA – Luxury Studio – Riviera (I),Dubai,Dubai Dubai,Studio,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-studio-riviera-i/
+5109,3235231,VESTA – Luxury APT – 1BR – Gcribs (I),El Gouna,El Gouna,One Bedroom,True,105.0,315.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-gcribs-i/
+37740,5295971,VESTA – Luxury APT – 1BR – Ancient sands,El Gouna,El Gouna,One Bedroom,True,131.0,393.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-ancient-sands/
+4913,3156873,VESTA – Luxury APT – 1BR – Sabina,El Gouna,El Gouna,One Bedroom,True,132.0,396.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-sabina/
+23941,4162911,VESTA – Luxury APT – 2BR – Kamaran,El Gouna,El Gouna,Two Bedroom,True,145.0,435.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-kamaran/
+39985,5930532,VESTA – Luxury APT – 2BR – Water Side,El Gouna,El Gouna,Two Bedroom,True,158.0,474.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-water-side/
+37782,5296319,VESTA – Luxury APT – 2BR – Joubal,El Gouna,El Gouna,Two Bedroom,True,184.0,552.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-joubal/
+49042,6605217,VESTA – Luxury APT – 2BR – Sabina (I),El Gouna,El Gouna,Two Bedroom,True,184.0,552.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-sabina-i/
+35155,4622634,VESTA – Luxury APT – 3BR – Gcribs,El Gouna,El Gouna,Three Bedroom,True,184.0,552.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-gcribs/
+50438,6793514,VESTA – Luxury APT – 3BR – Ancient Hills,El Gouna,El Gouna,Three Bedroom,True,343.0,1029.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-ancient-hills/
+10423,4024165,VESTA – Luxury Villa – 4BR – Cyan,El Gouna,El Gouna,Four Bedroom,True,501.0,1503.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-4br-cyan/
+10929,4071106,VESTA – Luxury Villa – 5BR – White Villas,El Gouna,El Gouna,Five Bedroom,True,513.0,1539.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-5br-white-villas/
+6189,3756769,VESTA – Luxury Villa – 3BR – Ancient Sands,El Gouna,Hurghada,Three Bedroom,True,533.0,1599.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-3br-ancient-sands/
+40056,5969138,VESTA –  Luxury Villa – 3BR – White Villa (II),El Gouna,El Gouna,Three Bedroom,True,574.0,1722.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-3br-white-villa-ii/
+31951,4435111,VESTA – Luxury APT – 1BR – Fairway,El Gouna,El Gouna,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-fairway/
+33557,4568502,VESTA – Luxury APT – 1BR – Water Side Condos,El Gouna,El Gouna,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-water-side-condos/
+12414,4130033,VESTA – Luxury APT – 2BR – Gcribs (III),El Gouna,El Gouna,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-gcribs-iii-2/
+25270,4192858,VESTA – Luxury APT – 2BR – Mangrovy,El Gouna,El Gouna,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-mangrovy-2/
+5358,3281544,VESTA – Luxury APT – 2BR – Upper Nubia,El Gouna,Hurghada,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-upper-nubia/
+35360,4652273,VESTA – Luxury APT – 3BR – Shedwan,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-shedwan/
+17778,4141749,VESTA – Luxury APT – 3BR – South Marina,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-south-marina/
+43216,3156864,VESTA – Luxury APT – 3BR – Water Side,El Gouna,Hurghada,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-water-side/
+42540,5975444,VESTA – Luxury Twin House – 3BR – Nubia,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-twin-house-3br-nubia/
+37759,5296365,VESTA – Luxury Villa – 3BR – South Marina,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-3br-south-marina/
+6238,3764399,VESTA – Luxury Villa – 3BR – Tawila,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-3br-tawila/
+37423,5048687,VESTA – Luxury Villa – 4BR – North Golf (II),El Gouna,El Gouna,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-4br-north-golf-ii/
+5298,3511801,VESTA – Luxury Villa – 4BR – Tawila,El Gouna,El Gouna,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-4br-tawila/
+4799,3156881,VESTA – Luxury Villa – 5BR – Sabina,El Gouna,Hurghada,Five Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-5br-sabina/
+5082,3205424,VESTA – Superior APT – 1BR – West Golf,El Gouna,El Gouna,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-apt-1br-west-golf/
+4730,3156878,VESTA – Superior APT – 3BR – Abu Tig Marina,El Gouna,Hurghada,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-apt-3br-abu-tig-marina/
+4852,3156876,VESTA – Superior APT – 3BR – New Marina,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-apt-3br-new-marina/
+9518,3941968,VESTA – Superior APT – 3BR – New Marina III,El Gouna,El Gouna,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-apt-3br-new-marina-iii/
+4925,3156865,VESTA – Superior Villa – 3BR – North Golf I,El Gouna,Hurghada,Three Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-villa-3br-north-golf-ii/
+4840,3156875,VESTA – Superior Villa – 4BR – North Golf,El Gouna,Hurghada,Four Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-villa-4br-north-golf/
+4713,3160302,VESTA – Luxury APT – 2BR – Golf (II),Soma Bay,Hurghada,Two Bedroom,True,157.0,471.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-golf-ii/
+49703,6706188,VESTA – Luxury APT – 1BR – Soma Breeze,Soma Bay,Hurghada,One Bedroom,True,158.0,474.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-soma-breeze/
+48527,6598452,VESTA – Luxury APT – 2BR – Bay Central,Soma Bay,Hurghada,Two Bedroom,True,169.0,507.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-bay-central/
+4702,3160301,VESTA – Superior Villa (I) – 2BR – Wadi Jebal,Soma Bay,Hurghada,Two Bedroom,True,357.0,1071.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-villa-i-2br-wadi-jebal/
+9525,3955659,VESTA – Superior Villa – 2BR – Wadi Jebal (IV),Soma Bay,Hurghada,Two Bedroom,True,357.0,1071.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-villa-2br-wadi-jebal-iv/
+35649,4684218,VESTA – Luxury Apt – 3BR – Marina Soma Bay,Soma Bay,Hurghada,Three Bedroom,True,446.0,1338.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-marina-soma-bay-2/
+10395,4017083,VESTA – Luxury APT – 4BR – Marina Soma Bay,Soma Bay,Hurghada,Four Bedroom,True,517.0,1551.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-marina-soma-bay/
+35660,4694876,VESTA – Luxury Villa – 2BR – Baywest,Soma Bay,Hurghada,Two Bedroom,True,553.0,1659.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-villa-2br-baywest/
+32769,4491543,VESTA – Luxury APT – 1BR – Mesca,Soma Bay,Hurghada,One Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-1br-mesca/
+4610,3160305,VESTA – Luxury APT – 2BR – Golf (I),Soma Bay,Hurghada,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-golf-i/
+4641,3160304,VESTA – Superior Villa (II) – 2BR – Wadi Jebal,Soma Bay,Hurghada,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-villa-ii-2br-wadi-jebal/
+5334,3278600,VESTA – Superior Villa (VIII) – 2BR – Wadi Jebal,Soma Bay,Hurghada,Two Bedroom,False,,,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-superior-villa-viii-2br-wadi-jebal/
