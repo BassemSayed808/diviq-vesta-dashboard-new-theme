@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: diviq-vesta-dashboard
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python server.py
+    healthCheckPath: /api/health

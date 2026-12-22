@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vesta Hospitality — Apartment Prices Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #171f27;
+      --surface-2: #1e2934;
+      --border: #2a3744;
+      --text: #eef3f7;
+      --muted: #8fa3b5;
+      --accent: #38b28b;
+      --accent-soft: rgba(56, 178, 139, 0.14);
+      --gold: #f0b429;
+      --danger: #ef5350;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 178, 139, 0.35);
+    }
+    .meta-line {
+      margin-top: 6px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); background: #23303d; }
+    .btn-primary {
+      background: var(--accent);
+      color: #071912;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { background: #45c79d; border-color: #45c79d; }
+
+    .currency-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .currency-box select,
+    .currency-box input {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 7px;
+      font-size: 0.82rem;
+    }
+    .currency-box input { width: 64px; }
+
+    /* Live Scrape Bar */
+    .scrape-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .scrape-fields {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .scrape-fields .field {
+      min-width: 140px;
+    }
+    .scrape-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .scrape-status {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .scrape-status.ok { color: var(--accent); }
+    .scrape-status.err { color: var(--danger); }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(7, 25, 18, 0.25);
+      border-top-color: #071912;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .kpi-value.accent { color: var(--accent); }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Charts */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .panel h2 {
+      margin: 0 0 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 115px 1fr 90px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.83rem;
+    }
+    .bar-label {
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-track {
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #5eead4);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .bar-fill.gold {
+      background: linear-gradient(90deg, #d97706, var(--gold));
+    }
+    .bar-val {
+      text-align: right;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Filters */
+    .filters-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill:hover { color: var(--text); border-color: #425466; }
+    .pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1.2fr 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+    @media (max-width: 900px) {
+      .controls-grid { grid-template-columns: 1fr 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .field input[type="text"],
+    .field select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.86rem;
+      outline: none;
+    }
+    .field input[type="text"]:focus,
+    .field select:focus { border-color: var(--accent); }
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    /* View toggle */
+    .view-toggle {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .view-toggle button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .view-toggle button.active {
+      background: var(--accent);
+      color: #071912;
+    }
+
+    /* Table */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: #141b22;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    th:hover { color: var(--text); }
+    tr:hover td { background: rgba(255, 255, 255, 0.025); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .price-cell { font-weight: 700; color: var(--accent); }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .link-btn {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    /* Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+    .apt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .apt-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .apt-title { font-weight: 600; font-size: 0.95rem; margin: 0; }
+    .apt-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .apt-footer {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .apt-price { font-size: 1.25rem; font-weight: 700; color: var(--accent); }
+    .apt-subprice { font-size: 0.76rem; color: var(--muted); }
+
+    /* Drop zone / empty state */
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <h1>
+          Vesta Hospitality
+          <span class="badge">Live Prices Dashboard</span>
+        </h1>
+        <div class="meta-line" id="metaLine">Loading apartment data...</div>
+      </div>
+
+      <div class="header-actions">
+        <div class="currency-box">
+          <span>Currency:</span>
+          <select id="currencySelect">
+            <option value="USD">USD ($)</option>
+            <option value="EGP">EGP (E£)</option>
+          </select>
+          <span id="rateWrap" class="hidden">
+            Rate: <input type="number" id="egpRate" value="50" min="1" step="0.5" />
+          </span>
+        </div>
+
+        <label class="btn" for="fileInput">Load JSON</label>
+        <input type="file" id="fileInput" accept=".json" class="hidden" />
+        <button class="btn btn-primary" id="exportCsvBtn">Export Filtered CSV</button>
+      </div>
+    </header>
+
+    <section class="scrape-bar" aria-label="Real-time Vesta Scraper">
+      <div class="scrape-fields">
+        <div class="field">
+          <label for="scrapeFromDate">Check-in</label>
+          <input type="date" id="scrapeFromDate" />
+        </div>
+        <div class="field">
+          <label for="scrapeToDate">Check-out</label>
+          <input type="date" id="scrapeToDate" />
+        </div>
+        <div class="field" style="min-width: 90px;">
+          <label for="scrapeGuests">Guests</label>
+          <input type="number" id="scrapeGuests" min="1" max="20" value="2" />
+        </div>
+        <div class="field">
+          <label for="scrapeLocation">Destination</label>
+          <select id="scrapeLocation">
+            <option value="all">All Destinations</option>
+            <option value="cairo">Cairo</option>
+            <option value="el-gouna">El Gouna</option>
+            <option value="soma-bay">Soma Bay</option>
+            <option value="dubai">Dubai</option>
+          </select>
+        </div>
+      </div>
+      <div class="scrape-actions">
+        <span class="scrape-status" id="scrapeStatus">Ready to fetch live Vesta prices</span>
+        <button class="btn btn-primary" id="scrapeNowBtn" type="button">Scrape Now (Real-Time)</button>
+      </div>
+    </section>
+
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <section class="charts-grid">
+      <div class="panel">
+        <h2>Average Nightly Price by Destination</h2>
+        <div id="chartDestination"></div>
+      </div>
+      <div class="panel">
+        <h2>Average Nightly Price by Bedrooms</h2>
+        <div id="chartBedrooms"></div>
+      </div>
+      <div class="panel">
+        <h2>Top Areas by Count & Avg Price</h2>
+        <div id="chartAreas"></div>
+      </div>
+    </section>
+
+    <section class="filters-bar">
+      <div class="pills-row">
+        <div class="pills" id="destPills"></div>
+        <div class="view-toggle">
+          <button id="tableViewBtn" class="active">Table</button>
+          <button id="cardsViewBtn">Cards</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="field">
+          <label for="searchInput">Search (Name, Area, SKU)</label>
+          <input type="text" id="searchInput" placeholder="e.g. CFC, Zamalek, Gouna, 2BR..." />
+        </div>
+        <div class="field">
+          <label for="areaSelect">Area</label>
+          <select id="areaSelect"><option value="all">All Areas</option></select>
+        </div>
+        <div class="field">
+          <label for="bedroomSelect">Bedrooms</label>
+          <select id="bedroomSelect"><option value="all">All Sizes</option></select>
+        </div>
+        <div class="field">
+          <label for="maxPriceRange">Max Nightly: <strong id="maxPriceLabel">—</strong></label>
+          <input type="range" id="maxPriceRange" min="0" max="500" value="500" />
+        </div>
+        <div class="field">
+          <label for="sortSelect">Sort By</label>
+          <select id="sortSelect">
+            <option value="price_asc">Price: Low → High</option>
+            <option value="price_desc">Price: High → Low</option>
+            <option value="name_asc">Name: A → Z</option>
+            <option value="dest_asc">Destination</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <div class="table-wrap" id="tableWrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="name">Apartment</th>
+            <th data-sort="destination">Destination</th>
+            <th data-sort="area">Area</th>
+            <th data-sort="bedrooms">Bedrooms</th>
+            <th class="num" data-sort="price_per_night">Nightly</th>
+            <th class="num" data-sort="total_price">Stay Total</th>
+            <th>Link</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+
+    <div class="cards-grid hidden" id="cardsGrid"></div>
+    <div class="empty-state hidden" id="emptyState">No apartments match your current filters.</div>
+  </div>
+
+  <!-- Auto-loaded when generated by fetch_vesta_prices.py (works over file:// without CORS) -->
+  <script src="vesta_data.js"></script>
+  <script>
+    let allData = [];
+    let filteredData = [];
+    let activeDest = "all";
+    let currentView = "table";
+    let maxPriceLimit = 500;
+
+    const $ = (id) => document.getElementById(id);
+
+    function formatMoney(usdVal) {
+      if (usdVal == null || Number.isNaN(usdVal)) return "N/A";
+      const cur = $("currencySelect").value;
+      if (cur === "EGP") {
+        const rate = parseFloat($("egpRate").value) || 50;
+        return "E£ " + Math.round(usdVal * rate).toLocaleString();
+      }
+      return "$" + Number(usdVal).toLocaleString(undefined, { maximumFractionDigits: 0 });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function initData(data) {
+      allData = Array.isArray(data) ? data : [];
+      activeDest = "all";
+
+      if (allData.length) {
+        const sample = allData[0];
+        $("metaLine").textContent =
+          `Stay: ${sample.from_date || "?"} → ${sample.to_date || "?"} (${sample.nights || 1} nights, ${sample.guests || 2} guests) • ${allData.length} apartments loaded`;
+      } else {
+        $("metaLine").textContent = "No data loaded. Click 'Load JSON' to open vesta_apartments.json.";
+      }
+
+      // Max price slider setup
+      const prices = allData.map((d) => d.price_per_night).filter((p) => typeof p === "number");
+      maxPriceLimit = prices.length ? Math.ceil(Math.max(...prices) / 10) * 10 : 500;
+      $("maxPriceRange").max = maxPriceLimit;
+      $("maxPriceRange").value = maxPriceLimit;
+
+      buildDestinationPills();
+      populateSelects();
+      applyFilters();
+    }
+
+    function buildDestinationPills() {
+      const counts = {};
+      allData.forEach((d) => {
+        const key = d.destination || "Other";
+        counts[key] = (counts[key] || 0) + 1;
+      });
+      const dests = Object.keys(counts).sort();
+      const pillsEl = $("destPills");
+      pillsEl.innerHTML = "";
+
+      const makePill = (val, label) => {
+        const btn = document.createElement("button");
+        btn.className = "pill" + (activeDest === val ? " active" : "");
+        btn.textContent = label;
+        btn.onclick = () => {
+          activeDest = val;
+          buildDestinationPills();
+          populateSelects();
+          applyFilters();
+        };
+        return btn;
+      };
+
+      pillsEl.appendChild(makePill("all", `All (${allData.length})`));
+      dests.forEach((d) => pillsEl.appendChild(makePill(d, `${d} (${counts[d]})`)));
+    }
+
+    function populateSelects() {
+      const subset = activeDest === "all"
+        ? allData
+        : allData.filter((d) => (d.destination || "Other") === activeDest);
+
+      const areas = [...new Set(subset.map((d) => d.area).filter(Boolean))].sort();
+      const beds = [...new Set(subset.map((d) => d.bedrooms).filter(Boolean))].sort();
+
+      const prevArea = $("areaSelect").value;
+      const prevBed = $("bedroomSelect").value;
+
+      $("areaSelect").innerHTML = `<option value="all">All Areas (${areas.length})</option>` +
+        areas.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("");
+      $("bedroomSelect").innerHTML = `<option value="all">All Sizes</option>` +
+        beds.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+
+      if (areas.includes(prevArea)) $("areaSelect").value = prevArea;
+      if (beds.includes(prevBed)) $("bedroomSelect").value = prevBed;
+    }
+
+    function applyFilters() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      const area = $("areaSelect").value;
+      const bed = $("bedroomSelect").value;
+      const maxP = parseFloat($("maxPriceRange").value);
+      const sort = $("sortSelect").value;
+
+      $("maxPriceLabel").textContent = formatMoney(maxP);
+
+      filteredData = allData.filter((d) => {
+        if (activeDest !== "all" && (d.destination || "Other") !== activeDest) return false;
+        if (area !== "all" && d.area !== area) return false;
+        if (bed !== "all" && d.bedrooms !== bed) return false;
+        if (typeof d.price_per_night === "number" && d.price_per_night > maxP) return false;
+        if (q) {
+          const hay = `${d.name} ${d.area} ${d.destination} ${d.bedrooms} ${d.sku}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filteredData.sort((a, b) => {
+        const pa = a.price_per_night ?? Infinity;
+        const pb = b.price_per_night ?? Infinity;
+        if (sort === "price_asc") return pa - pb;
+        if (sort === "price_desc") return pb - pa;
+        if (sort === "name_asc") return (a.name || "").localeCompare(b.name || "");
+        if (sort === "dest_asc") return (a.destination || "").localeCompare(b.destination || "") || pa - pb;
+        return 0;
+      });
+
+      renderKPIs();
+      renderCharts();
+      renderListings();
+    }
+
+    function renderKPIs() {
+      const priced = filteredData.filter((d) => typeof d.price_per_night === "number");
+      const avgNight = priced.length
+        ? priced.reduce((s, d) => s + d.price_per_night, 0) / priced.length
+        : null;
+      const avgTotal = priced.length
+        ? priced.reduce((s, d) => s + (d.total_price || 0), 0) / priced.length
+        : null;
+      const minApt = priced.length ? priced.reduce((m, d) => (d.price_per_night < m.price_per_night ? d : m)) : null;
+      const maxApt = priced.length ? priced.reduce((m, d) => (d.price_per_night > m.price_per_night ? d : m)) : null;
+
+      $("kpiGrid").innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">Apartments Shown</div>
+          <div class="kpi-value">${filteredData.length}</div>
+          <div class="kpi-sub">of ${allData.length} total loaded</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Avg / Night</div>
+          <div class="kpi-value accent">${avgNight != null ? formatMoney(avgNight) : "—"}</div>
+          <div class="kpi-sub">Avg stay total: ${avgTotal != null ? formatMoney(avgTotal) : "—"}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Lowest / Night</div>
+          <div class="kpi-value">${minApt ? formatMoney(minApt.price_per_night) : "—"}</div>
+          <div class="kpi-sub" title="${escapeHtml(minApt?.name || "")}">${escapeHtml(minApt?.name || "—")}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Highest / Night</div>
+          <div class="kpi-value">${maxApt ? formatMoney(maxApt.price_per_night) : "—"}</div>
+          <div class="kpi-sub" title="${escapeHtml(maxApt?.name || "")}">${escapeHtml(maxApt?.name || "—")}</div>
+        </div>
+      `;
+    }
+
+    function renderBarChart(containerId, groups, gold = false, maxRows = 7) {
+      const el = $(containerId);
+      if (!groups.length) {
+        el.innerHTML = `<div style="color:var(--muted);font-size:0.85rem;">No data</div>`;
+        return;
+      }
+      const sliced = groups.slice(0, maxRows);
+      const maxVal = Math.max(...sliced.map((g) => g.avg), 1);
+      el.innerHTML = sliced
+        .map((g) => {
+          const pct = Math.max(4, Math.round((g.avg / maxVal) * 100));
+          return `
+            <div class="bar-row">
+              <div class="bar-label" title="${escapeHtml(g.label)}">${escapeHtml(g.label)} (${g.count})</div>
+              <div class="bar-track"><div class="bar-fill ${gold ? "gold" : ""}" style="width:${pct}%"></div></div>
+              <div class="bar-val">${formatMoney(g.avg)}</div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function groupAvg(rows, keyFn) {
+      const map = new Map();
+      rows.forEach((r) => {
+        if (typeof r.price_per_night !== "number") return;
+        const k = keyFn(r) || "Unknown";
+        if (!map.has(k)) map.set(k, { label: k, sum: 0, count: 0 });
+        const item = map.get(k);
+        item.sum += r.price_per_night;
+        item.count += 1;
+      });
+      return [...map.values()].map((x) => ({ ...x, avg: x.sum / x.count }));
+    }
+
+    function renderCharts() {
+      const byDest = groupAvg(filteredData, (r) => r.destination).sort((a, b) => b.avg - a.avg);
+      renderBarChart("chartDestination", byDest);
+
+      const bedOrder = ["Studio", "One Bedroom", "Two Bedroom", "Three Bedroom", "Four Bedroom", "Five Bedroom", "Six Bedroom"];
+      const byBed = groupAvg(filteredData, (r) => r.bedrooms).sort((a, b) => {
+        const ia = bedOrder.indexOf(a.label);
+        const ib = bedOrder.indexOf(b.label);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+      renderBarChart("chartBedrooms", byBed, true);
+
+      const byArea = groupAvg(filteredData, (r) => r.area).sort((a, b) => b.count - a.count);
+      renderBarChart("chartAreas", byArea);
+    }
+
+    function renderListings() {
+      const isEmpty = filteredData.length === 0;
+      $("emptyState").classList.toggle("hidden", !isEmpty);
+      $("tableWrap").classList.toggle("hidden", isEmpty || currentView !== "table");
+      $("cardsGrid").classList.toggle("hidden", isEmpty || currentView !== "cards");
+
+      if (isEmpty) return;
+
+      if (currentView === "table") {
+        $("tableBody").innerHTML = filteredData
+          .map(
+            (r) => `
+            <tr>
+              <td><strong>${escapeHtml(r.name)}</strong></td>
+              <td><span class="tag">${escapeHtml(r.destination || "-")}</span></td>
+              <td>${escapeHtml(r.area || "-")}</td>
+              <td>${escapeHtml(r.bedrooms || "-")}</td>
+              <td class="num price-cell">${formatMoney(r.price_per_night)}</td>
+              <td class="num">${formatMoney(r.total_price)}</td>
+              <td><a class="link-btn" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">Open ↗</a></td>
+            </tr>
+          `
+          )
+          .join("");
+      } else {
+        $("cardsGrid").innerHTML = filteredData
+          .map(
+            (r) => `
+            <div class="apt-card">
+              <div>
+                <h3 class="apt-title">${escapeHtml(r.name)}</h3>
+                <div class="apt-tags">
+                  <span class="tag">${escapeHtml(r.destination || "-")}</span>
+                  ${r.area ? `<span class="tag">${escapeHtml(r.area)}</span>` : ""}
+                  ${r.bedrooms ? `<span class="tag">${escapeHtml(r.bedrooms)}</span>` : ""}
+                </div>
+              </div>
+              <div class="apt-footer">
+                <div>
+                  <div class="apt-price">${formatMoney(r.price_per_night)} <span style="font-size:0.75rem;color:var(--muted);font-weight:400">/ night</span></div>
+                  <div class="apt-subprice">Total (${r.nights || 1} nights): ${formatMoney(r.total_price)}</div>
+                </div>
+                <a class="link-btn" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">View ↗</a>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    // Event listeners
+    $("searchInput").addEventListener("input", applyFilters);
+    $("areaSelect").addEventListener("change", applyFilters);
+    $("bedroomSelect").addEventListener("change", applyFilters);
+    $("maxPriceRange").addEventListener("input", applyFilters);
+    $("sortSelect").addEventListener("change", applyFilters);
+
+    $("currencySelect").addEventListener("change", () => {
+      $("rateWrap").classList.toggle("hidden", $("currencySelect").value !== "EGP");
+      applyFilters();
+    });
+    $("egpRate").addEventListener("input", applyFilters);
+
+    $("tableViewBtn").onclick = () => {
+      currentView = "table";
+      $("tableViewBtn").classList.add("active");
+      $("cardsViewBtn").classList.remove("active");
+      renderListings();
+    };
+    $("cardsViewBtn").onclick = () => {
+      currentView = "cards";
+      $("cardsViewBtn").classList.add("active");
+      $("tableViewBtn").classList.remove("active");
+      renderListings();
+    };
+
+    $("fileInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          initData(JSON.parse(reader.result));
+        } catch (err) {
+          alert("Invalid JSON file: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    $("exportCsvBtn").addEventListener("click", () => {
+      if (!filteredData.length) return;
+      const cols = ["name", "destination", "area", "bedrooms", "price_per_night", "total_price", "currency", "from_date", "to_date", "nights", "guests", "url"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [cols.join(","), ...filteredData.map((r) => cols.map((c) => esc(r[c])).join(","))].join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "vesta_filtered.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Default scrape dates (tomorrow -> +3 nights)
+    (function initScrapeDefaults() {
+      const d1 = new Date();
+      d1.setDate(d1.getDate() + 1);
+      const d2 = new Date();
+      d2.setDate(d2.getDate() + 4);
+      const fmt = (d) => d.toISOString().slice(0, 10);
+      $("scrapeFromDate").value = fmt(d1);
+      $("scrapeToDate").value = fmt(d2);
+    })();
+
+    async function runLiveScrape() {
+      const btn = $("scrapeNowBtn");
+      const status = $("scrapeStatus");
+      const fromDate = $("scrapeFromDate").value;
+      const toDate = $("scrapeToDate").value;
+      const guests = parseInt($("scrapeGuests").value, 10) || 2;
+      const location = $("scrapeLocation").value || "all";
+
+      if (!fromDate || !toDate || toDate <= fromDate) {
+        status.className = "scrape-status err";
+        status.textContent = "Check-out date must be after check-in date.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Scraping Vesta...';
+      status.className = "scrape-status";
+      status.textContent = "Fetching live prices from vesta-hospitality.com...";
+
+      try {
+        const resp = await fetch("/api/scrape", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from_date: fromDate,
+            to_date: toDate,
+            guests,
+            location,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        initData(data.rows || []);
+        status.className = "scrape-status ok";
+        status.textContent = `Live update: ${data.count} apartments fetched just now`;
+      } catch (err) {
+        status.className = "scrape-status err";
+        const isFile = window.location.protocol === "file:";
+        status.textContent = isFile
+          ? "Run 'python server.py' (or open the hosted link) to enable real-time scraping."
+          : `Scrape failed: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Scrape Now (Real-Time)";
+      }
+    }
+
+    $("scrapeNowBtn").addEventListener("click", runLiveScrape);
+
+    // Boot: when served via HTTP(S), try /api/data first; otherwise fall back to vesta_data.js or vesta_apartments.json
+    (async function boot() {
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const r = await fetch("/api/data");
+          if (r.ok) {
+            const payload = await r.json();
+            if (Array.isArray(payload.rows) && payload.rows.length) {
+              initData(payload.rows);
+              return;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (Array.isArray(window.VESTA_DATA)) {
+        initData(window.VESTA_DATA);
+      } else {
+        fetch("vesta_apartments.json")
+          .then((r) => r.json())
+          .then(initData)
+          .catch(() => initData([]));
+      }
+    })();
+  </script>
+</body>
+</html>

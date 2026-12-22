@@ -1,0 +1,11 @@
+﻿id,sku,name,destination,area,bedrooms,available,price_per_night,total_price,currency,from_date,to_date,nights,guests,url
+9532,3963874,VESTA –  Luxury Studio – New Cairo (II),Cairo,New Cairo City,Studio,True,71.0,213.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-studio-new-cairo-ii/
+10409,4019256,VESTA – Luxury APT – 2BR – Heliopolis,Cairo,Al Golf,Two Bedroom,True,85.0,255.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-heliopolis/
+33809,4576227,VESTA  – Luxury APT – 2BR – Zayed City (II),Cairo,Sheikh Zayed City,Two Bedroom,True,94.0,282.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-2br-zayed-city-ii/
+39346,5614333,Luxury APT – 2BR – La Mirada (IV),Cairo,New Cairo City,Two Bedroom,True,98.0,294.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/luxury-apt-2br-la-mirada-iv/
+33824,4576236,VESTA  – Luxury APT – 3BR – Zayed City (II),Cairo,Sheikh Zayed City,Three Bedroom,True,103.0,309.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-zayed-city-ii/
+33815,4576230,VESTA  – Luxury APT – 3BR – Zayed City (IV),Cairo,Sheikh Zayed City,Three Bedroom,True,103.0,309.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-apt-3br-zayed-city-iv/
+33830,4576243,Luxury Duplex – 3BR – Zayed City (II),Cairo,Sheikh Zayed City,Three Bedroom,True,116.0,348.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-cairo-residence-luxury-duplex-3br-zayed-city-i/
+43704,5984859,VESTA Luxury APT – 2Br – cfc (xc),Cairo,New Cairo City,Two Bedroom,True,120.0,360.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-2br-cfc-xc/
+6865,3890457,VESTA – Luxury Duplex APT – 4BR – Nasr City,Cairo,Al Manteqah Al Oula,Four Bedroom,True,129.0,387.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-duplex-apt-4br-nasr-city/
+5825,3501277,VESTA – Luxury APT – 3BR – La Mirada,Cairo,New Cairo City,Three Bedroom,True,174.0,522.0,USD,2026-12-23,2026-12-26,3,2,https://vesta-hospitality.com/product/vesta-luxury-apt-3br-la-mirada/
