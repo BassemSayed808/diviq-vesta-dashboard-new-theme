@@ -158,7 +158,7 @@ function buildPaymentConfirmedHtml(
 
 export async function POST(req: Request) {
   const gmailUser =
-    process.env.GMAIL_USER?.trim() || "diviqhospitality@gmail.com";
+    process.env.GMAIL_USER?.trim() || "diviqsupport@gmail.com";
   const gmailPass = process.env.GMAIL_APP_PASSWORD?.trim();
   const resendKey = process.env.RESEND_API_KEY?.trim();
   const fromEmail =
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
       {
         ok: false,
         error:
-          "Email not configured: set GMAIL_APP_PASSWORD (for diviqhospitality@gmail.com) or RESEND_API_KEY on the server.",
+          "Email not configured: set GMAIL_APP_PASSWORD (for diviqsupport@gmail.com) or RESEND_API_KEY on the server.",
       },
       { status: 503 }
     );
