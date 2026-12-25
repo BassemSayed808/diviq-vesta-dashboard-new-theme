@@ -23,7 +23,7 @@ async function redisGet(cfg: { url: string; token: string }): Promise<Data> {
   }
   const json = (await resp.json()) as { result?: string | null };
   if (!json.result) {
-    return { properties: [], bookings: [], revision: 0, calendar: {}, paymentSettings: defaultPaymentSettings() };
+    return { properties: [], bookings: [], revision: 0, calendar: {}, paymentSettings: defaultPaymentSettings(), ledger: [] };
   }
   const parsed = JSON.parse(json.result) as Data;
   return {
@@ -32,6 +32,7 @@ async function redisGet(cfg: { url: string; token: string }): Promise<Data> {
     revision: Number.isInteger(parsed.revision) ? parsed.revision : 0,
     calendar: parsed.calendar || {},
     paymentSettings: parsed.paymentSettings || defaultPaymentSettings(),
+    ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
   };
 }
 
@@ -111,6 +112,7 @@ export async function PUT(req: Request) {
       bookings: body.bookings,
       calendar: body.calendar || current.calendar || {},
       paymentSettings: body.paymentSettings || current.paymentSettings || defaultPaymentSettings(),
+      ledger: Array.isArray(body.ledger) ? body.ledger : current.ledger || [],
       revision: (current.revision || 0) + 1,
     };
     await redisSet(cfg, next);

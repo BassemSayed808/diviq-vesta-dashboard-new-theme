@@ -5,11 +5,14 @@ export const blockCategories=["Maintenance","Owner stay","Housekeeping","Renovat
 export type Rule={id:string,name:string,start:string,end:string,kind:"discount"|"markup"|"fixed",value:number};
 export type Property={id:string,name:string,area:string,company:string,bedrooms:number,mode:"manual"|"external",ical:string,exportToken?:string,basePrice?:number,currency?:string,rules?:Rule[],restrictions?:Restriction[]};
 export type PaymentStatus="unpaid"|"pending_verification"|"paid";
+export type LedgerEntryType="booking_payment"|"manual_income"|"refund"|"adjustment";
+export type LedgerStatus="paid"|"pending_verification";
+export type LedgerEntry={id:string,bookingId?:string,propertyId:string,propertyName:string,guestName:string,amount:number,currency:string,method:string,reference:string,status:LedgerStatus,type:LedgerEntryType,date:string,createdAt:string,confirmedAt?:string,receiptImage?:string,notes?:string};
 export type PaymentSettings={instapayLink:string,instapayHandle:string,bankName:string,accountHolder:string,iban:string,accountNumber:string,currency:string};
 export const defaultPaymentSettings=():PaymentSettings=>({instapayLink:"https://ipn.eg/S/diviq-placeholder/instapay",instapayHandle:"diviq@instapay",bankName:"CIB Egypt (Commercial International Bank)",accountHolder:"DIVIQ Hospitality",iban:"EG00 0000 0000 0000 0000 0000 0000 0",accountNumber:"000000000000",currency:"EGP"});
-export type Booking={id:string,property:string,guest:string,start:string,end:string,type:"direct"|"external"|"block",source:string,amount:string,notes:string,imported?:boolean,blockCategory?:string,guestPhone?:string,guestEmail?:string,guestIdNumber?:string,paymentStatus?:PaymentStatus,paymentReceipt?:string,paymentSubmittedAt?:string,paymentConfirmedAt?:string,paymentRef?:string,invoiceNumber?:string,regSignature?:string,regSignedAt?:string,regSignerName?:string};
+export type Booking={id:string,property:string,guest:string,start:string,end:string,type:"direct"|"external"|"block",source:string,amount:string,notes:string,imported?:boolean,blockCategory?:string,guestPhone?:string,guestEmail?:string,guestIdNumber?:string,paymentStatus?:PaymentStatus,paymentReceipt?:string,paymentSubmittedAt?:string,paymentConfirmedAt?:string,paymentRef?:string,invoiceNumber?:string,regSignature?:string,regSignedAt?:string,regSignerName?:string,confirmationEmailSentAt?:string,paymentEmailSentAt?:string};
 export type Status={lastAttempt:number,lastSuccess:number,error:string,count:number};
-export type Data={properties:Property[],bookings:Booking[],revision:number,calendar?:Record<string,Status>,paymentSettings?:PaymentSettings};
+export type Data={properties:Property[],bookings:Booking[],revision:number,calendar?:Record<string,Status>,paymentSettings?:PaymentSettings,ledger?:LedgerEntry[]};
 export const validDate=(s:unknown):s is string=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
 export const addDays=(d:string,n:number)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
 export const overlaps=(a:Booking,b:Booking)=>a.property===b.property&&a.start<b.end&&a.end>b.start;

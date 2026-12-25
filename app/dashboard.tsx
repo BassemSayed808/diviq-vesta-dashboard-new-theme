@@ -10,6 +10,9 @@ import {
   type Status,
   type PaymentSettings,
   type PaymentStatus,
+  type LedgerEntry,
+  type LedgerEntryType,
+  type LedgerStatus,
   defaultPaymentSettings,
   nightlyPrice,
   feedToken,
@@ -203,6 +206,25 @@ export default function Home() {
   const [propQuery, setPropQuery] = useState("");
   const [amountManual, setAmountManual] = useState(false);
   const [amountHint, setAmountHint] = useState("");
+  const [sendEmailOnSave, setSendEmailOnSave] = useState(true);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [lightboxImg, setLightboxImg] = useState<{ src: string; title: string } | null>(null);
+  const [ledgerQuery, setLedgerQuery] = useState("");
+  const [ledgerProp, setLedgerProp] = useState("all");
+  const [ledgerStatus, setLedgerStatus] = useState("all");
+  const [ledgerFrom, setLedgerFrom] = useState("");
+  const [ledgerTo, setLedgerTo] = useState("");
+  const [manualLedger, setManualLedger] = useState<{
+    propertyId: string;
+    guestName: string;
+    amount: string;
+    method: string;
+    reference: string;
+    date: string;
+    type: LedgerEntryType;
+    notes: string;
+    receiptImage: string;
+  } | null>(null);
   const priceReqIdRef = useRef(0);
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const dataRef = useRef<Data>(data);
@@ -918,6 +940,156 @@ export default function Home() {
     }
   }
 
+  const parseAmountNum = (raw: string): number => {
+    const cleaned = String(raw || "").replace(/[^0-9.-]/g, "");
+    const n = Number.parseFloat(cleaned);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const compressReceiptFile = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxSide = 960;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Canvas unavailable"));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.onerror = () => reject(new Error("Invalid image"));
+        img.src = String(reader.result || "");
+      };
+      reader.onerror = () => reject(new Error("Could not read file"));
+      reader.readAsDataURL(file);
+    });
+
+  const sendGuestEmail = async (
+    kind: "booking_confirmation" | "payment_confirmed",
+    targetBooking: Booking
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const to = (targetBooking.guestEmail || "").trim();
+    if (!to) return { ok: false, error: "Guest email is missing." };
+    const prop = dataRef.current.properties.find((x) => x.id === targetBooking.property);
+    const currency =
+      prop?.currency ||
+      dataRef.current.paymentSettings?.currency ||
+      "EGP";
+    setSendingEmail(true);
+    try {
+      const res = await fetch("/api/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          bookingId: targetBooking.id,
+          to,
+          guestName: targetBooking.guest,
+          propertyName: prop?.name || "DIVIQ Residence",
+          start: targetBooking.start,
+          end: targetBooking.end,
+          amount: targetBooking.amount || "—",
+          currency,
+          paymentRef: targetBooking.paymentRef || "",
+          invoiceNumber: targetBooking.invoiceNumber || "",
+          baseUrl: window.location.origin,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        return { ok: false, error: json.error || `HTTP ${res.status}` };
+      }
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Network error",
+      };
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const confirmBookingPayment = async (target: Booking) => {
+    const nowIso = new Date().toISOString();
+    const confirmed: Booking = {
+      ...target,
+      paymentStatus: "paid",
+      paymentConfirmedAt: nowIso,
+    };
+    const prop = dataRef.current.properties.find((x) => x.id === target.property);
+    const currency =
+      prop?.currency ||
+      dataRef.current.paymentSettings?.currency ||
+      "EGP";
+    const existingLedger = dataRef.current.ledger || [];
+    const entryId = `ldg-${target.id}`;
+    const newEntry: LedgerEntry = {
+      id: entryId,
+      bookingId: target.id,
+      propertyId: target.property,
+      propertyName: prop?.name || "Unknown Property",
+      guestName: target.guest,
+      amount: parseAmountNum(target.amount),
+      currency,
+      method: target.source || "Direct",
+      reference: target.paymentRef || "",
+      status: "paid",
+      type: "booking_payment",
+      date: (target.paymentSubmittedAt || nowIso).slice(0, 10),
+      createdAt: target.paymentSubmittedAt || nowIso,
+      confirmedAt: nowIso,
+      notes: target.notes || "",
+    };
+    const nextLedger = [
+      newEntry,
+      ...existingLedger.filter((x) => x.id !== entryId && x.bookingId !== target.id),
+    ];
+    if (b && b.id === target.id) {
+      setB(confirmed);
+    }
+    const nextData: Data = {
+      ...dataRef.current,
+      bookings: dataRef.current.bookings.map((x) =>
+        x.id === target.id ? confirmed : x
+      ),
+      ledger: nextLedger,
+    };
+    const savedOk = await save(nextData);
+    if (savedOk && confirmed.guestEmail?.trim()) {
+      const emailRes = await sendGuestEmail("payment_confirmed", confirmed);
+      if (emailRes.ok) {
+        const withEmail: Booking = {
+          ...confirmed,
+          paymentEmailSentAt: new Date().toISOString(),
+        };
+        if (b && b.id === target.id) setB(withEmail);
+        await save({
+          ...dataRef.current,
+          bookings: dataRef.current.bookings.map((x) =>
+            x.id === target.id ? withEmail : x
+          ),
+        });
+        setNotice(`Payment confirmed & receipt emailed to ${confirmed.guestEmail}.`);
+      } else {
+        setNotice(`Payment confirmed in ledger. (Email skipped: ${emailRes.error})`);
+      }
+    } else if (savedOk) {
+      setNotice("Payment confirmed and recorded in Accounting Ledger.");
+    }
+  };
+
   const openB = (x?: Booking, pid?: string, d?: string) => {
     if (!data.properties.length) {
       openP();
@@ -936,6 +1108,7 @@ export default function Home() {
       setB({ ...draft, amount: calc.amount });
       setAmountManual(false);
       setAmountHint(calc.hint);
+      setSendEmailOnSave(true);
       void fetchLiveBookingPrice(targetId, draft.start, draft.end);
     }
     setFormError("");
@@ -1026,7 +1199,7 @@ export default function Home() {
       void syncNow(savedProp.id, nextData);
     }
   };
-  const saveB = (e: React.FormEvent) => {
+  const saveB = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!b) return;
     const next = {
@@ -1072,10 +1245,34 @@ export default function Home() {
         return;
       }
     }
-    void save({
+    const ok = await save({
       ...data,
       bookings: [...data.bookings.filter((x) => x.id !== b.id), next],
     });
+    if (
+      ok &&
+      !old &&
+      next.type === "direct" &&
+      sendEmailOnSave &&
+      next.guestEmail?.trim()
+    ) {
+      const emailRes = await sendGuestEmail("booking_confirmation", next);
+      if (emailRes.ok) {
+        const stamped: Booking = {
+          ...next,
+          confirmationEmailSentAt: new Date().toISOString(),
+        };
+        await save({
+          ...dataRef.current,
+          bookings: dataRef.current.bookings.map((x) =>
+            x.id === next.id ? stamped : x
+          ),
+        });
+        setNotice(`Confirmation email sent to ${next.guestEmail}.`);
+      } else {
+        setNotice(`Reservation saved. (Email not sent: ${emailRes.error})`);
+      }
+    }
   };
   const demo = () => {
     const ps = [
@@ -1180,6 +1377,7 @@ export default function Home() {
           ["Timeline", "calendar"],
           ["Properties", "building"],
           ["Reservations", "list"],
+          ["Ledger", "list"],
           ["Blocks", "calendar"],
           ["Restrictions", "calendar"],
           ["Pricing", "calendar"],
@@ -1260,7 +1458,9 @@ export default function Home() {
                           ? "Manage owner stays, maintenance and unavailable dates."
                           : view === "Vesta Live"
                             ? "Scrape live Vesta Hospitality prices & import properties directly into your PMS."
-                            : "Manage bookings and unavailable dates."}
+                            : view === "Ledger"
+                              ? "Track all confirmed payments, pending receipts, and transaction screenshots."
+                              : "Manage bookings and unavailable dates."}
             </p>
           </div>
           <div className="actions">
@@ -2471,6 +2671,407 @@ export default function Home() {
                   )}
                 </div>
               )}
+              {view === "Ledger" && (() => {
+                const allLedger = data.ledger || [];
+                const pendingBookings = data.bookings.filter(
+                  (bk) => bk.type === "direct" && bk.paymentStatus === "pending_verification"
+                );
+                const paidBookingsMissingLedger = data.bookings.filter(
+                  (bk) =>
+                    bk.type === "direct" &&
+                    bk.paymentStatus === "paid" &&
+                    !allLedger.some((l) => l.bookingId === bk.id)
+                );
+                const combinedPaidEntries: LedgerEntry[] = [
+                  ...allLedger,
+                  ...paidBookingsMissingLedger.map((bk): LedgerEntry => {
+                    const prop = data.properties.find((pr) => pr.id === bk.property);
+                    return {
+                      id: `ldg-${bk.id}`,
+                      bookingId: bk.id,
+                      propertyId: bk.property,
+                      propertyName: prop?.name || "Property",
+                      guestName: bk.guest,
+                      amount: parseAmountNum(bk.amount),
+                      currency: prop?.currency || data.paymentSettings?.currency || "EGP",
+                      method: bk.source || "Direct",
+                      reference: bk.paymentRef || "",
+                      status: "paid",
+                      type: "booking_payment",
+                      date: (bk.paymentConfirmedAt || bk.paymentSubmittedAt || bk.start).slice(0, 10),
+                      createdAt: bk.paymentSubmittedAt || bk.start,
+                      confirmedAt: bk.paymentConfirmedAt,
+                      notes: bk.notes || "",
+                    };
+                  }),
+                ].sort((a, c) => c.date.localeCompare(a.date) || c.createdAt.localeCompare(a.createdAt));
+
+                const pendingAsEntries: LedgerEntry[] = pendingBookings.map((bk) => {
+                  const prop = data.properties.find((pr) => pr.id === bk.property);
+                  return {
+                    id: `pending-${bk.id}`,
+                    bookingId: bk.id,
+                    propertyId: bk.property,
+                    propertyName: prop?.name || "Property",
+                    guestName: bk.guest,
+                    amount: parseAmountNum(bk.amount),
+                    currency: prop?.currency || data.paymentSettings?.currency || "EGP",
+                    method: bk.source || "Direct",
+                    reference: bk.paymentRef || "",
+                    status: "pending_verification",
+                    type: "booking_payment",
+                    date: (bk.paymentSubmittedAt || bk.start).slice(0, 10),
+                    createdAt: bk.paymentSubmittedAt || bk.start,
+                    notes: bk.notes || "",
+                  };
+                });
+
+                const allRows = [...pendingAsEntries, ...combinedPaidEntries];
+                const filteredRows = allRows.filter((row) => {
+                  if (ledgerProp !== "all" && row.propertyId !== ledgerProp) return false;
+                  if (ledgerStatus !== "all" && row.status !== ledgerStatus) return false;
+                  if (ledgerFrom && row.date < ledgerFrom) return false;
+                  if (ledgerTo && row.date > ledgerTo) return false;
+                  if (ledgerQuery.trim()) {
+                    const q = ledgerQuery.trim().toLowerCase();
+                    const hit =
+                      row.guestName.toLowerCase().includes(q) ||
+                      row.reference.toLowerCase().includes(q) ||
+                      row.propertyName.toLowerCase().includes(q) ||
+                      row.method.toLowerCase().includes(q);
+                    if (!hit) return false;
+                  }
+                  return true;
+                });
+
+                const totalCollected = combinedPaidEntries
+                  .filter((r) => r.status === "paid")
+                  .reduce((acc, r) => acc + (r.type === "refund" ? -Math.abs(r.amount) : r.amount), 0);
+                const totalPending = pendingAsEntries.reduce((acc, r) => acc + r.amount, 0);
+                const defaultCur = data.paymentSettings?.currency || "EGP";
+
+                const exportLedgerCsv = () => {
+                  const headers = ["Date", "Guest", "Property", "Type", "Method", "Reference", "Amount", "Currency", "Status", "Has Screenshot", "Notes"];
+                  const csvEscape = (v: string | number) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+                  const lines = [
+                    headers.join(","),
+                    ...filteredRows.map((row) => {
+                      const linked = row.bookingId ? data.bookings.find((bk) => bk.id === row.bookingId) : undefined;
+                      const hasShot = Boolean(row.receiptImage || linked?.paymentReceipt);
+                      return [
+                        row.date,
+                        row.guestName,
+                        row.propertyName,
+                        row.type,
+                        row.method,
+                        row.reference,
+                        row.amount,
+                        row.currency,
+                        row.status,
+                        hasShot ? "Yes" : "No",
+                        row.notes || "",
+                      ].map(csvEscape).join(",");
+                    }),
+                  ].join("\r\n");
+                  const blob = new Blob([lines], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `diviq-accounting-ledger-${today()}.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                };
+
+                return (
+                  <div style={{ display: "grid", gap: 16 }}>
+                    {/* KPI Cards */}
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+                      <div className="tablecard" style={{ padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
+                          Total Collected (Paid)
+                        </div>
+                        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: "#0b7a4b" }}>
+                          {totalCollected.toLocaleString()} {defaultCur}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
+                          {combinedPaidEntries.length} confirmed transaction(s)
+                        </div>
+                      </div>
+                      <div className="tablecard" style={{ padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
+                          Pending Verification
+                        </div>
+                        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: "#3b42d6" }}>
+                          {totalPending.toLocaleString()} {defaultCur}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
+                          {pendingBookings.length} receipt(s) awaiting review
+                        </div>
+                      </div>
+                      <div className="tablecard" style={{ padding: 16, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
+                          Ledger Actions
+                        </div>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() =>
+                              setManualLedger({
+                                propertyId: data.properties[0]?.id || "",
+                                guestName: "",
+                                amount: "",
+                                method: "Cash",
+                                reference: "",
+                                date: today(),
+                                type: "manual_income",
+                                notes: "",
+                                receiptImage: "",
+                              })
+                            }
+                          >
+                            <Icons name="plus" /> Add Entry
+                          </button>
+                          <button type="button" className="secondary" onClick={exportLedgerCsv}>
+                            <Icons name="download" /> Export CSV
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Pending Verification Queue */}
+                    {pendingBookings.length > 0 && (
+                      <div className="tablecard" style={{ padding: 16, borderColor: "#c7d2fe", background: "#f8f9ff" }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 10, color: "#1e1b4b" }}>
+                          Pending Verification Queue ({pendingBookings.length})
+                        </div>
+                        <div style={{ display: "grid", gap: 10 }}>
+                          {pendingBookings.map((bk) => {
+                            const prop = data.properties.find((pr) => pr.id === bk.property);
+                            return (
+                              <div
+                                key={bk.id}
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "space-between",
+                                  gap: 12,
+                                  flexWrap: "wrap",
+                                  background: "#fff",
+                                  border: "1px solid #e5e5df",
+                                  borderRadius: 10,
+                                  padding: "10px 14px",
+                                }}
+                              >
+                                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                                  {bk.paymentReceipt ? (
+                                    <img
+                                      src={bk.paymentReceipt}
+                                      alt="Receipt"
+                                      onClick={() =>
+                                        setLightboxImg({
+                                          src: bk.paymentReceipt!,
+                                          title: `${bk.guest} — ${prop?.name || ""} (${bk.paymentRef || "No Ref"})`,
+                                        })
+                                      }
+                                      style={{ width: 52, height: 52, objectFit: "cover", borderRadius: 8, border: "1px solid #d4d4d8", cursor: "pointer" }}
+                                    />
+                                  ) : (
+                                    <div style={{ width: 52, height: 52, borderRadius: 8, background: "#f4f4f5", display: "grid", placeItems: "center", fontSize: 11, color: "#71717a" }}>
+                                      No img
+                                    </div>
+                                  )}
+                                  <div>
+                                    <div style={{ fontWeight: 700, fontSize: 14 }}>
+                                      {bk.guest} · {bk.amount || "—"} {prop?.currency || defaultCur}
+                                    </div>
+                                    <div style={{ fontSize: 12, color: "#64646d" }}>
+                                      {prop?.name || "Property"} · {bk.start} → {bk.end} {bk.paymentRef ? `· Ref: ${bk.paymentRef}` : ""}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div style={{ display: "flex", gap: 8 }}>
+                                  {bk.paymentReceipt && (
+                                    <button
+                                      type="button"
+                                      className="secondary"
+                                      onClick={() =>
+                                        setLightboxImg({
+                                          src: bk.paymentReceipt!,
+                                          title: `${bk.guest} — ${prop?.name || ""} (${bk.paymentRef || "No Ref"})`,
+                                        })
+                                      }
+                                    >
+                                      View Screenshot
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="primary"
+                                    disabled={saving}
+                                    onClick={() => void confirmBookingPayment(bk)}
+                                  >
+                                    Confirm &amp; Mark Paid
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Filters */}
+                    <div className="tablecard" style={{ padding: 14, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                      <input
+                        type="search"
+                        placeholder="Search guest, ref, property…"
+                        value={ledgerQuery}
+                        onChange={(e) => setLedgerQuery(e.target.value)}
+                        style={{ minWidth: 200, flex: "1 1 200px" }}
+                      />
+                      <select value={ledgerProp} onChange={(e) => setLedgerProp(e.target.value)}>
+                        <option value="all">All properties</option>
+                        {data.properties.map((pr) => (
+                          <option key={pr.id} value={pr.id}>{pr.name}</option>
+                        ))}
+                      </select>
+                      <select value={ledgerStatus} onChange={(e) => setLedgerStatus(e.target.value)}>
+                        <option value="all">All statuses</option>
+                        <option value="paid">Paid</option>
+                        <option value="pending_verification">Pending Verification</option>
+                      </select>
+                      <input type="date" value={ledgerFrom} onChange={(e) => setLedgerFrom(e.target.value)} title="From date" />
+                      <input type="date" value={ledgerTo} onChange={(e) => setLedgerTo(e.target.value)} title="To date" />
+                      {(ledgerQuery || ledgerProp !== "all" || ledgerStatus !== "all" || ledgerFrom || ledgerTo) && (
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            setLedgerQuery("");
+                            setLedgerProp("all");
+                            setLedgerStatus("all");
+                            setLedgerFrom("");
+                            setLedgerTo("");
+                          }}
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Ledger Table */}
+                    <div className="tablecard">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Guest / Payee</th>
+                            <th>Property</th>
+                            <th>Method</th>
+                            <th>Reference</th>
+                            <th>Amount</th>
+                            <th>Screenshot</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredRows.map((row) => {
+                            const linked = row.bookingId
+                              ? data.bookings.find((bk) => bk.id === row.bookingId)
+                              : undefined;
+                            const shot = row.receiptImage || linked?.paymentReceipt || "";
+                            return (
+                              <tr key={row.id}>
+                                <td>{row.date}</td>
+                                <td><b>{row.guestName}</b></td>
+                                <td>{row.propertyName}</td>
+                                <td><span className="tag">{row.method}</span></td>
+                                <td style={{ fontFamily: "monospace", fontSize: 12 }}>{row.reference || "—"}</td>
+                                <td><b>{row.amount.toLocaleString()} {row.currency}</b></td>
+                                <td>
+                                  {shot ? (
+                                    <button
+                                      type="button"
+                                      className="secondary"
+                                      style={{ padding: "4px 8px", display: "inline-flex", alignItems: "center", gap: 6 }}
+                                      onClick={() =>
+                                        setLightboxImg({
+                                          src: shot,
+                                          title: `${row.guestName} · ${row.amount} ${row.currency} (${row.reference || "No Ref"})`,
+                                        })
+                                      }
+                                    >
+                                      <img
+                                        src={shot}
+                                        alt="Receipt"
+                                        style={{ width: 24, height: 24, objectFit: "cover", borderRadius: 4 }}
+                                      />
+                                      View
+                                    </button>
+                                  ) : (
+                                    <span style={{ color: "#a1a1aa", fontSize: 12 }}>—</span>
+                                  )}
+                                </td>
+                                <td>
+                                  <span
+                                    className="tag"
+                                    style={{
+                                      background: row.status === "paid" ? "#e8f8f0" : "#eef0ff",
+                                      color: row.status === "paid" ? "#0b7a4b" : "#3b42d6",
+                                    }}
+                                  >
+                                    {row.status === "paid" ? "Paid" : "Pending Verification"}
+                                  </span>
+                                </td>
+                                <td>
+                                  {linked ? (
+                                    <div className="smallactions">
+                                      <button type="button" className="secondary" onClick={() => openB(linked)}>
+                                        Booking
+                                      </button>
+                                      {row.status === "pending_verification" && (
+                                        <button
+                                          type="button"
+                                          className="primary"
+                                          onClick={() => void confirmBookingPayment(linked)}
+                                        >
+                                          Confirm
+                                        </button>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="danger"
+                                      onClick={() => {
+                                        if (confirm("Delete this manual ledger entry?")) {
+                                          void save({
+                                            ...data,
+                                            ledger: (data.ledger || []).filter((x) => x.id !== row.id),
+                                          });
+                                        }
+                                      }}
+                                    >
+                                      Delete
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {!filteredRows.length && (
+                        <div className="empty">
+                          No ledger transactions match the current filters.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
               {!ready ? (
                 <div className="empty">Loading your workspace…</div>
               ) : !data.properties.length ? (
@@ -3507,7 +4108,68 @@ export default function Home() {
                         >
                           Invoice (Fatwora) PDF ↗
                         </a>
+                        {b.guestEmail && (
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={sendingEmail}
+                            onClick={async () => {
+                              const res = await sendGuestEmail("booking_confirmation", b);
+                              if (res.ok) {
+                                const stamped: Booking = {
+                                  ...b,
+                                  confirmationEmailSentAt: new Date().toISOString(),
+                                };
+                                setB(stamped);
+                                await save({
+                                  ...data,
+                                  bookings: data.bookings.map((x) => (x.id === b.id ? stamped : x)),
+                                });
+                                setNotice(`Confirmation email sent to ${b.guestEmail}.`);
+                              } else {
+                                setFormError(`Email error: ${res.error}`);
+                              }
+                            }}
+                          >
+                            {sendingEmail
+                              ? "Sending…"
+                              : b.confirmationEmailSentAt
+                                ? "Resend Confirmation Email"
+                                : "Send Confirmation Email"}
+                          </button>
+                        )}
+                        {b.guestEmail && b.paymentStatus === "paid" && (
+                          <button
+                            type="button"
+                            className="secondary"
+                            disabled={sendingEmail}
+                            onClick={async () => {
+                              const res = await sendGuestEmail("payment_confirmed", b);
+                              if (res.ok) {
+                                const stamped: Booking = {
+                                  ...b,
+                                  paymentEmailSentAt: new Date().toISOString(),
+                                };
+                                setB(stamped);
+                                await save({
+                                  ...data,
+                                  bookings: data.bookings.map((x) => (x.id === b.id ? stamped : x)),
+                                });
+                                setNotice(`Paid receipt email sent to ${b.guestEmail}.`);
+                              } else {
+                                setFormError(`Email error: ${res.error}`);
+                              }
+                            }}
+                          >
+                            Resend Paid Receipt Email
+                          </button>
+                        )}
                       </div>
+                      {b.confirmationEmailSentAt && (
+                        <div style={{ fontSize: 11, color: "#0b7a4b", marginTop: 6 }}>
+                          ✓ Confirmation email sent on {new Date(b.confirmationEmailSentAt).toLocaleString()}
+                        </div>
+                      )}
 
                       {b.paymentReceipt && (
                         <div
@@ -3530,32 +4192,27 @@ export default function Home() {
                           <img
                             src={b.paymentReceipt}
                             alt="Guest transfer receipt"
+                            onClick={() =>
+                              setLightboxImg({
+                                src: b.paymentReceipt!,
+                                title: `${b.guest} (${b.paymentRef || "No Ref"})`,
+                              })
+                            }
                             style={{
                               maxHeight: 150,
                               borderRadius: 8,
                               border: "1px solid #d4d4d8",
                               display: "block",
                               marginBottom: 8,
+                              cursor: "pointer",
                             }}
                           />
                           {b.paymentStatus !== "paid" && (
                             <button
                               type="button"
                               className="primary"
-                              onClick={() => {
-                                const confirmed: Booking = {
-                                  ...b,
-                                  paymentStatus: "paid",
-                                  paymentConfirmedAt: new Date().toISOString(),
-                                };
-                                setB(confirmed);
-                                void save({
-                                  ...data,
-                                  bookings: data.bookings.map((x) =>
-                                    x.id === b.id ? confirmed : x
-                                  ),
-                                });
-                              }}
+                              disabled={saving}
+                              onClick={() => void confirmBookingPayment(b)}
                             >
                               Confirm Payment (Mark Paid)
                             </button>
@@ -3564,6 +4221,17 @@ export default function Home() {
                       )}
                     </div>
                   )}
+                {b.type === "direct" && !data.bookings.some((x) => x.id === b.id) && (
+                  <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8, fontSize: 13 }}>
+                    <input
+                      type="checkbox"
+                      checked={sendEmailOnSave}
+                      onChange={(e) => setSendEmailOnSave(e.target.checked)}
+                      style={{ width: "auto" }}
+                    />
+                    Automatically email guest (Reg Card + Pay Link + Invoice) on save
+                  </label>
+                )}
                 <label>
                   {b.type === "block" ? "Reason / notes" : "Notes"}
                   <textarea
@@ -3608,6 +4276,167 @@ export default function Home() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+      {lightboxImg && (
+        <div className="backdrop" onClick={() => setLightboxImg(null)} style={{ zIndex: 120 }}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680 }}>
+            <div className="dialoghead">
+              <h2>{lightboxImg.title || "Transaction Screenshot"}</h2>
+              <button className="close" onClick={() => setLightboxImg(null)}>×</button>
+            </div>
+            <div style={{ padding: "8px 0", textAlign: "center" }}>
+              <img
+                src={lightboxImg.src}
+                alt={lightboxImg.title}
+                style={{ maxWidth: "100%", maxHeight: "70vh", borderRadius: 10, border: "1px solid #e5e5df" }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+      {manualLedger && (
+        <div className="backdrop" onClick={() => setManualLedger(null)}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="dialoghead">
+              <h2>Add Manual Ledger Entry</h2>
+              <button className="close" onClick={() => setManualLedger(null)}>×</button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const amt = parseAmountNum(manualLedger.amount);
+                if (!manualLedger.guestName.trim() || !amt) return;
+                const prop = data.properties.find((pr) => pr.id === manualLedger.propertyId);
+                const nowIso = new Date().toISOString();
+                const entry: LedgerEntry = {
+                  id: `ldg-man-${id()}`,
+                  propertyId: manualLedger.propertyId,
+                  propertyName: prop?.name || "General / Portfolio",
+                  guestName: manualLedger.guestName.trim(),
+                  amount: amt,
+                  currency: prop?.currency || data.paymentSettings?.currency || "EGP",
+                  method: manualLedger.method.trim() || "Cash",
+                  reference: manualLedger.reference.trim(),
+                  status: "paid",
+                  type: manualLedger.type,
+                  date: manualLedger.date || today(),
+                  createdAt: nowIso,
+                  confirmedAt: nowIso,
+                  receiptImage: manualLedger.receiptImage || undefined,
+                  notes: manualLedger.notes.trim(),
+                };
+                const ok = await save({
+                  ...data,
+                  ledger: [entry, ...(data.ledger || [])],
+                });
+                if (ok) {
+                  setManualLedger(null);
+                  setNotice("Manual ledger entry recorded.");
+                }
+              }}
+            >
+              <div className="grid2">
+                <label>
+                  Guest / Payee *
+                  <input
+                    required
+                    value={manualLedger.guestName}
+                    onChange={(e) => setManualLedger({ ...manualLedger, guestName: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Property
+                  <select
+                    value={manualLedger.propertyId}
+                    onChange={(e) => setManualLedger({ ...manualLedger, propertyId: e.target.value })}
+                  >
+                    <option value="">General / Portfolio</option>
+                    {data.properties.map((pr) => (
+                      <option key={pr.id} value={pr.id}>{pr.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Amount *
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    value={manualLedger.amount}
+                    onChange={(e) => setManualLedger({ ...manualLedger, amount: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Payment Method
+                  <select
+                    value={manualLedger.method}
+                    onChange={(e) => setManualLedger({ ...manualLedger, method: e.target.value })}
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="InstaPay">InstaPay</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Card</option>
+                  </select>
+                </label>
+                <label>
+                  Entry Type
+                  <select
+                    value={manualLedger.type}
+                    onChange={(e) => setManualLedger({ ...manualLedger, type: e.target.value as LedgerEntryType })}
+                  >
+                    <option value="manual_income">Manual Income</option>
+                    <option value="adjustment">Adjustment</option>
+                    <option value="refund">Refund (Deducted)</option>
+                  </select>
+                </label>
+                <label>
+                  Date
+                  <input
+                    type="date"
+                    value={manualLedger.date}
+                    onChange={(e) => setManualLedger({ ...manualLedger, date: e.target.value })}
+                  />
+                </label>
+              </div>
+              <label>
+                Reference / Receipt #
+                <input
+                  value={manualLedger.reference}
+                  onChange={(e) => setManualLedger({ ...manualLedger, reference: e.target.value })}
+                  placeholder="Optional reference number"
+                />
+              </label>
+              <label>
+                Transaction Screenshot (Optional)
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const compressed = await compressReceiptFile(file);
+                      setManualLedger((prev) => (prev ? { ...prev, receiptImage: compressed } : prev));
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                />
+              </label>
+              <label>
+                Notes
+                <textarea
+                  value={manualLedger.notes}
+                  onChange={(e) => setManualLedger({ ...manualLedger, notes: e.target.value })}
+                />
+              </label>
+              <div className="dialogfoot">
+                <button type="button" className="secondary" onClick={() => setManualLedger(null)}>Cancel</button>
+                <button className="primary" disabled={saving}>{saving ? "Saving…" : "Save Entry"}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

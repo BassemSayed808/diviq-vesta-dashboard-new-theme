@@ -29,6 +29,7 @@ async function redisGet(cfg: { url: string; token: string }): Promise<Data> {
       revision: 0,
       calendar: {},
       paymentSettings: defaultPaymentSettings(),
+      ledger: [],
     };
   }
   return JSON.parse(json.result) as Data;
