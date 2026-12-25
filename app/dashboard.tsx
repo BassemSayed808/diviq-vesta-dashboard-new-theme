@@ -8,6 +8,9 @@ import {
   type Restriction,
   type RestrictionKind,
   type Status,
+  type PaymentSettings,
+  type PaymentStatus,
+  defaultPaymentSettings,
   nightlyPrice,
   feedToken,
   overlaps,
@@ -178,8 +181,17 @@ export default function Home() {
   const [arrival, setArrival] = useState(today);
   const [departure, setDeparture] = useState(() => add(today(), 3));
   const [modal, setModal] = useState<
-    "property" | "booking" | "pricing" | "calendar" | "restriction" | null
+    | "property"
+    | "booking"
+    | "pricing"
+    | "calendar"
+    | "restriction"
+    | "paymentSettings"
+    | null
   >(null);
+  const [paySettingsForm, setPaySettingsForm] = useState<PaymentSettings>(
+    defaultPaymentSettings
+  );
   const [p, setP] = useState<Property | null>(null);
   const [b, setB] = useState<Booking | null>(null);
   const [formError, setFormError] = useState("");
@@ -1184,6 +1196,19 @@ export default function Home() {
           </button>
         ))}
         <div className="bottom">
+          <button
+            className="nav"
+            onClick={() => {
+              setPaySettingsForm(
+                data.paymentSettings || defaultPaymentSettings()
+              );
+              setFormError("");
+              setModal("paymentSettings");
+            }}
+            disabled={!ready}
+          >
+            <Icons name="globe" /> Payment settings
+          </button>
           <button className="nav" onClick={exportData} disabled={!ready}>
             <Icons name="download" /> Export backup
           </button>
@@ -2312,6 +2337,7 @@ export default function Home() {
                         <th>Check-out</th>
                         <th>Source</th>
                         <th>Amount</th>
+                        <th>Direct Tools</th>
                         <th />
                       </tr>
                     </thead>
@@ -2321,7 +2347,9 @@ export default function Home() {
                           filtered.some((p) => p.id === b.property)
                         )
                         .sort((a, b) => a.start.localeCompare(b.start))
-                        .map((b) => (
+                        .map((b) => {
+                          const pStat = b.paymentStatus || "unpaid";
+                          return (
                           <tr key={b.id}>
                             <td>
                               <b>{b.guest}</b>
@@ -2343,6 +2371,87 @@ export default function Home() {
                             </td>
                             <td>{b.amount || "—"}</td>
                             <td>
+                              {b.type === "direct" ? (
+                                <div className="smallactions">
+                                  <span
+                                    className="tag"
+                                    style={{
+                                      background:
+                                        pStat === "paid"
+                                          ? "#e8f8f0"
+                                          : pStat === "pending_verification"
+                                            ? "#eef0ff"
+                                            : "#fef5e6",
+                                      color:
+                                        pStat === "paid"
+                                          ? "#0b7a4b"
+                                          : pStat === "pending_verification"
+                                            ? "#3b42d6"
+                                            : "#a65e00",
+                                    }}
+                                  >
+                                    {pStat === "paid"
+                                      ? "Paid"
+                                      : pStat === "pending_verification"
+                                        ? "Verify receipt"
+                                        : "Unpaid"}
+                                  </span>
+                                  {b.regSignature && (
+                                    <span
+                                      className="tag"
+                                      style={{
+                                        background: "#e8f8f0",
+                                        color: "#0b7a4b",
+                                      }}
+                                    >
+                                      Signed
+                                    </span>
+                                  )}
+                                  <a
+                                    className="secondary"
+                                    href={`/pay/${b.id}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      padding: "4px 8px",
+                                      fontSize: 11,
+                                      textDecoration: "none",
+                                    }}
+                                  >
+                                    Pay
+                                  </a>
+                                  <a
+                                    className="secondary"
+                                    href={`/reg/${b.id}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      padding: "4px 8px",
+                                      fontSize: 11,
+                                      textDecoration: "none",
+                                    }}
+                                  >
+                                    Reg
+                                  </a>
+                                  <a
+                                    className="secondary"
+                                    href={`/invoice/${b.id}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    style={{
+                                      padding: "4px 8px",
+                                      fontSize: 11,
+                                      textDecoration: "none",
+                                    }}
+                                  >
+                                    PDF
+                                  </a>
+                                </div>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                            <td>
                               <button
                                 className="secondary"
                                 onClick={() => openB(b)}
@@ -2351,7 +2460,8 @@ export default function Home() {
                               </button>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                     </tbody>
                   </table>
                   {!data.bookings.length && data.properties.length > 0 && (
@@ -2426,8 +2536,10 @@ export default function Home() {
           >
             <div className="dialoghead">
               <h2>
-                {modal === "restriction"
-                  ? "Booking restriction"
+                {modal === "paymentSettings"
+                  ? "Direct Payment Settings (InstaPay & IBAN)"
+                  : modal === "restriction"
+                    ? "Booking restriction"
                   : modal === "calendar"
                     ? "Calendar connection"
                     : modal === "pricing"
@@ -2452,6 +2564,128 @@ export default function Home() {
                 <Icons name="close" />
               </button>
             </div>
+            {modal === "paymentSettings" && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void save({
+                    ...data,
+                    paymentSettings: paySettingsForm,
+                  });
+                }}
+              >
+                <p style={{ fontSize: 12.5, color: "#64646d", marginBottom: 12 }}>
+                  These details appear on every Guest Payment Link and Invoice (Fatwora).
+                </p>
+                <label>
+                  InstaPay Link (URL)
+                  <input
+                    value={paySettingsForm.instapayLink}
+                    onChange={(e) =>
+                      setPaySettingsForm({
+                        ...paySettingsForm,
+                        instapayLink: e.target.value,
+                      })
+                    }
+                    placeholder="https://ipn.eg/S/yourhandle/instapay"
+                  />
+                </label>
+                <label>
+                  InstaPay Address / Handle
+                  <input
+                    value={paySettingsForm.instapayHandle}
+                    onChange={(e) =>
+                      setPaySettingsForm({
+                        ...paySettingsForm,
+                        instapayHandle: e.target.value,
+                      })
+                    }
+                    placeholder="yourname@instapay"
+                  />
+                </label>
+                <div className="formgrid">
+                  <label>
+                    Bank Name
+                    <input
+                      value={paySettingsForm.bankName}
+                      onChange={(e) =>
+                        setPaySettingsForm({
+                          ...paySettingsForm,
+                          bankName: e.target.value,
+                        })
+                      }
+                      placeholder="CIB / Banque Misr / QNB"
+                    />
+                  </label>
+                  <label>
+                    Account Holder Name
+                    <input
+                      value={paySettingsForm.accountHolder}
+                      onChange={(e) =>
+                        setPaySettingsForm({
+                          ...paySettingsForm,
+                          accountHolder: e.target.value,
+                        })
+                      }
+                      placeholder="DIVIQ Hospitality"
+                    />
+                  </label>
+                </div>
+                <label>
+                  IBAN
+                  <input
+                    value={paySettingsForm.iban}
+                    onChange={(e) =>
+                      setPaySettingsForm({
+                        ...paySettingsForm,
+                        iban: e.target.value,
+                      })
+                    }
+                    placeholder="EG00 0000 0000 0000 0000 0000 0000 0"
+                  />
+                </label>
+                <div className="formgrid">
+                  <label>
+                    Account Number (Optional)
+                    <input
+                      value={paySettingsForm.accountNumber}
+                      onChange={(e) =>
+                        setPaySettingsForm({
+                          ...paySettingsForm,
+                          accountNumber: e.target.value,
+                        })
+                      }
+                      placeholder="000000000000"
+                    />
+                  </label>
+                  <label>
+                    Default Currency
+                    <input
+                      value={paySettingsForm.currency}
+                      onChange={(e) =>
+                        setPaySettingsForm({
+                          ...paySettingsForm,
+                          currency: e.target.value,
+                        })
+                      }
+                      placeholder="EGP"
+                    />
+                  </label>
+                </div>
+                <div className="dialogfoot">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button className="primary" disabled={saving}>
+                    {saving ? "Saving…" : "Save Payment Settings"}
+                  </button>
+                </div>
+              </form>
+            )}
             {modal === "property" && p && (
               <form onSubmit={saveP}>
                 <label>
@@ -3142,7 +3376,194 @@ export default function Home() {
                       </label>
                     </>
                   )}
+                  {b.type !== "block" && (
+                    <>
+                      <label>
+                        Guest Phone / WhatsApp
+                        <input
+                          value={b.guestPhone || ""}
+                          onChange={(e) =>
+                            setB({ ...b, guestPhone: e.target.value })
+                          }
+                          placeholder="+20 1..."
+                        />
+                      </label>
+                      <label>
+                        Guest ID / Passport
+                        <input
+                          value={b.guestIdNumber || ""}
+                          onChange={(e) =>
+                            setB({ ...b, guestIdNumber: e.target.value })
+                          }
+                          placeholder="National ID or Passport"
+                        />
+                      </label>
+                    </>
+                  )}
+                  {b.type === "direct" && (
+                    <label>
+                      Payment Status
+                      <select
+                        value={b.paymentStatus || "unpaid"}
+                        onChange={(e) =>
+                          setB({
+                            ...b,
+                            paymentStatus: e.target.value as PaymentStatus,
+                            paymentConfirmedAt:
+                              e.target.value === "paid"
+                                ? b.paymentConfirmedAt || new Date().toISOString()
+                                : b.paymentConfirmedAt,
+                          })
+                        }
+                      >
+                        <option value="unpaid">Unpaid</option>
+                        <option value="pending_verification">
+                          Pending Verification (Receipt uploaded)
+                        </option>
+                        <option value="paid">Paid</option>
+                      </select>
+                    </label>
+                  )}
                 </div>
+                {b.type === "direct" &&
+                  data.bookings.some((x) => x.id === b.id) && (
+                    <div
+                      style={{
+                        border: "1px solid #e5e5df",
+                        borderRadius: 10,
+                        padding: 12,
+                        marginBottom: 12,
+                        background: "#fafaf8",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          marginBottom: 8,
+                        }}
+                      >
+                        Direct Reservation Tools (Save changes first if edited)
+                      </div>
+                      <div
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          gap: 8,
+                        }}
+                      >
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            const url = `${window.location.origin}/pay/${b.id}`;
+                            void navigator.clipboard.writeText(url);
+                            setCopied(`pay-${b.id}`);
+                            setTimeout(() => setCopied(""), 2000);
+                          }}
+                        >
+                          {copied === `pay-${b.id}`
+                            ? "Copied Pay Link ✓"
+                            : "Copy Payment Link"}
+                        </button>
+                        <a
+                          className="secondary"
+                          href={`/pay/${b.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ textDecoration: "none" }}
+                        >
+                          Open Pay Page ↗
+                        </a>
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => {
+                            const url = `${window.location.origin}/reg/${b.id}`;
+                            void navigator.clipboard.writeText(url);
+                            setCopied(`reg-${b.id}`);
+                            setTimeout(() => setCopied(""), 2000);
+                          }}
+                        >
+                          {copied === `reg-${b.id}`
+                            ? "Copied Reg Link ✓"
+                            : "Copy Reg Card Link"}
+                        </button>
+                        <a
+                          className="secondary"
+                          href={`/reg/${b.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ textDecoration: "none" }}
+                        >
+                          Reg Card {b.regSignature ? "(Signed ✓)" : "↗"}
+                        </a>
+                        <a
+                          className="secondary"
+                          href={`/invoice/${b.id}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{ textDecoration: "none" }}
+                        >
+                          Invoice (Fatwora) PDF ↗
+                        </a>
+                      </div>
+
+                      {b.paymentReceipt && (
+                        <div
+                          style={{
+                            marginTop: 10,
+                            paddingTop: 10,
+                            borderTop: "1px solid #e5e5df",
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 700,
+                              marginBottom: 6,
+                            }}
+                          >
+                            Uploaded Transfer Receipt{" "}
+                            {b.paymentRef ? `(Ref: ${b.paymentRef})` : ""}
+                          </div>
+                          <img
+                            src={b.paymentReceipt}
+                            alt="Guest transfer receipt"
+                            style={{
+                              maxHeight: 150,
+                              borderRadius: 8,
+                              border: "1px solid #d4d4d8",
+                              display: "block",
+                              marginBottom: 8,
+                            }}
+                          />
+                          {b.paymentStatus !== "paid" && (
+                            <button
+                              type="button"
+                              className="primary"
+                              onClick={() => {
+                                const confirmed: Booking = {
+                                  ...b,
+                                  paymentStatus: "paid",
+                                  paymentConfirmedAt: new Date().toISOString(),
+                                };
+                                setB(confirmed);
+                                void save({
+                                  ...data,
+                                  bookings: data.bookings.map((x) =>
+                                    x.id === b.id ? confirmed : x
+                                  ),
+                                });
+                              }}
+                            >
+                              Confirm Payment (Mark Paid)
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 <label>
                   {b.type === "block" ? "Reason / notes" : "Notes"}
                   <textarea

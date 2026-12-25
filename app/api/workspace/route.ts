@@ -1,4 +1,4 @@
-import { type Data } from "../../../lib/calendar";
+import { type Data, defaultPaymentSettings } from "../../../lib/calendar";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ async function redisGet(cfg: { url: string; token: string }): Promise<Data> {
   }
   const json = (await resp.json()) as { result?: string | null };
   if (!json.result) {
-    return { properties: [], bookings: [], revision: 0, calendar: {} };
+    return { properties: [], bookings: [], revision: 0, calendar: {}, paymentSettings: defaultPaymentSettings() };
   }
   const parsed = JSON.parse(json.result) as Data;
   return {
@@ -31,6 +31,7 @@ async function redisGet(cfg: { url: string; token: string }): Promise<Data> {
     bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
     revision: Number.isInteger(parsed.revision) ? parsed.revision : 0,
     calendar: parsed.calendar || {},
+    paymentSettings: parsed.paymentSettings || defaultPaymentSettings(),
   };
 }
 
@@ -109,6 +110,7 @@ export async function PUT(req: Request) {
       properties: body.properties,
       bookings: body.bookings,
       calendar: body.calendar || current.calendar || {},
+      paymentSettings: body.paymentSettings || current.paymentSettings || defaultPaymentSettings(),
       revision: (current.revision || 0) + 1,
     };
     await redisSet(cfg, next);
