@@ -22,8 +22,35 @@ import {
   restrictionError,
   isStopSell,
   blockCategories,
+  validateURL,
 } from "../lib/calendar";
 import vestaSeed from "../lib/vesta-seed.json";
+import vestaIcalSeed from "../lib/vesta-ical-seed.json";
+
+const normalizePropName = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/^vesta\s*[-–—|]?\s*/i, "")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
+    .trim();
+
+const tokenPropKey = (s: string) =>
+  normalizePropName(s).split(/\s+/).filter(Boolean).sort().join(" ");
+
+const vestaIcalByNorm = new Map<string, string>();
+const vestaIcalByTok = new Map<string, string>();
+for (const row of vestaIcalSeed as { area: string; name: string; ical: string }[]) {
+  if (!row.name || !row.ical) continue;
+  vestaIcalByNorm.set(normalizePropName(row.name), row.ical);
+  vestaIcalByTok.set(tokenPropKey(row.name), row.ical);
+}
+function findVestaIcal(name: string): string {
+  return (
+    vestaIcalByNorm.get(normalizePropName(name)) ||
+    vestaIcalByTok.get(tokenPropKey(name)) ||
+    ""
+  );
+}
 
 export interface VestaRow {
   id: number;
@@ -188,10 +215,13 @@ export default function Home() {
     | "booking"
     | "pricing"
     | "calendar"
+    | "bulkIcal"
     | "restriction"
     | "paymentSettings"
     | null
   >(null);
+  const [bulkIcalText, setBulkIcalText] = useState("");
+  const [bulkCreateMissing, setBulkCreateMissing] = useState(false);
   const [paySettingsForm, setPaySettingsForm] = useState<PaymentSettings>(
     defaultPaymentSettings
   );
@@ -555,12 +585,17 @@ export default function Home() {
             ? Math.round(r.price_per_night * vestaEgpRate)
             : r.price_per_night
           : 0;
+      const matchedIcal = findVestaIcal(r.name);
       const existing = existingByName.get(r.name.toLowerCase());
       if (existing) {
         if (rate > 0) {
           existing.basePrice = rate;
           existing.currency = vestaCurrency;
           updated++;
+        }
+        if (!existing.ical && matchedIcal) {
+          existing.ical = matchedIcal;
+          existing.mode = "external";
         }
       } else {
         const created: Property = {
@@ -570,7 +605,7 @@ export default function Home() {
           company: "Vesta",
           bedrooms: parseBedroomsNumber(r.bedrooms),
           mode: "external",
-          ical: "",
+          ical: matchedIcal,
           exportToken: feedToken(),
           basePrice: rate,
           currency: vestaCurrency,
@@ -586,6 +621,204 @@ export default function Home() {
     void persistWorkspace({ ...data, properties: nextProps });
     setNotice(`Imported ${added} new & updated ${updated} Vesta properties in PMS`);
     setTimeout(() => setNotice(""), 4000);
+  }
+
+  function parseCsvLine(line: string, delim: string): string[] {
+    const out: string[] = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch === delim && !inQuotes) {
+        out.push(cur.trim());
+        cur = "";
+      } else {
+        cur += ch;
+      }
+    }
+    out.push(cur.trim());
+    return out;
+  }
+
+  const bulkIcalPreview = useMemo(() => {
+    const raw = bulkIcalText.trim();
+    if (!raw) return [];
+    const lines = raw
+      .replace(/^\uFEFF/, "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) return [];
+
+    const firstDataLine = lines.find((l) => l.includes("\t")) || lines[0];
+    const delim = firstDataLine.includes("\t") ? "\t" : ",";
+    const rows = lines.map((l) => parseCsvLine(l, delim));
+
+    let nameIdx = 0;
+    let icalIdx = 1;
+    let startRow = 0;
+
+    const headerSearchLimit = Math.min(rows.length, 10);
+    for (let r = 0; r < headerSearchLimit; r++) {
+      const lower = rows[r].map((c) => c.toLowerCase());
+      const hasUrl = rows[r].some((c) => /^(https?|webcal):\/\//i.test(c));
+      if (hasUrl) break;
+      const foundName = lower.findIndex(
+        (c) =>
+          c.includes("property name") ||
+          c === "name" ||
+          c.includes("apt") ||
+          c.includes("apartment") ||
+          c.includes("unit") ||
+          c.includes("property")
+      );
+      const foundIcal = lower.findIndex(
+        (c) =>
+          c.includes("ical") ||
+          c.includes("ics") ||
+          c.includes("feed") ||
+          c.includes("url") ||
+          c.includes("link")
+      );
+      if (foundName >= 0 && foundIcal >= 0) {
+        nameIdx = foundName;
+        icalIdx = foundIcal;
+        startRow = r + 1;
+        break;
+      }
+    }
+
+    const byExact = new Map<string, Property>();
+    const byNorm = new Map<string, Property>();
+    const byTok = new Map<string, Property>();
+    for (const prop of data.properties) {
+      byExact.set(prop.name.trim().toLowerCase(), prop);
+      byNorm.set(normalizePropName(prop.name), prop);
+      byTok.set(tokenPropKey(prop.name), prop);
+    }
+
+    return rows
+      .slice(startRow)
+      .map((cols, idx) => {
+        const urlColIdx = cols.findIndex((c) => /^(https?|webcal):\/\//i.test(c));
+        const rawIcal = (
+          cols[icalIdx] ||
+          (urlColIdx >= 0 ? cols[urlColIdx] : "") ||
+          ""
+        ).trim();
+        const rawName = (
+          cols[nameIdx] ||
+          cols.find((_, i) => i !== (urlColIdx >= 0 ? urlColIdx : icalIdx)) ||
+          ""
+        ).trim();
+
+        if (!rawName && !rawIcal) return null;
+
+        let validUrl = "";
+        let error = "";
+        if (!rawName) {
+          error = "Missing apartment name";
+        } else if (!rawIcal) {
+          error = "Missing iCal URL";
+        } else {
+          try {
+            validUrl = validateURL(rawIcal);
+          } catch (err) {
+            error = err instanceof Error ? err.message : "Invalid iCal URL";
+          }
+        }
+
+        const matched = rawName
+          ? byExact.get(rawName.toLowerCase()) ||
+            byNorm.get(normalizePropName(rawName)) ||
+            byTok.get(tokenPropKey(rawName)) ||
+            null
+          : null;
+
+        return {
+          rowNum: startRow + idx + 1,
+          rawName,
+          rawIcal,
+          validUrl,
+          matched,
+          error,
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }, [bulkIcalText, data.properties]);
+
+  async function applyBulkIcal(e: React.FormEvent) {
+    e.preventDefault();
+    const validRows = bulkIcalPreview.filter((r) => !r.error && r.validUrl);
+    if (!validRows.length) {
+      setFormError("No valid apartment + iCal rows found.");
+      return;
+    }
+    const actionable = validRows.filter((r) => r.matched || bulkCreateMissing);
+    if (!actionable.length) {
+      setFormError(
+        "None of the apartment names matched existing properties. Enable 'Create missing apartments' or check the names."
+      );
+      return;
+    }
+
+    const updatedById = new Map<string, Property>(
+      data.properties.map((x) => [x.id, x])
+    );
+    let linkedCount = 0;
+    let createdCount = 0;
+
+    for (const r of actionable) {
+      if (r.matched) {
+        const existing = updatedById.get(r.matched.id) || r.matched;
+        updatedById.set(existing.id, {
+          ...existing,
+          mode: "external",
+          ical: r.validUrl,
+          exportToken: existing.exportToken || feedToken(),
+        });
+        linkedCount++;
+      } else if (bulkCreateMissing) {
+        const newProp: Property = {
+          id: "prop_" + crypto.randomUUID().slice(0, 8),
+          name: r.rawName,
+          area: "Cairo",
+          company: "DIVIQ",
+          bedrooms: 1,
+          mode: "external",
+          ical: r.validUrl,
+          exportToken: feedToken(),
+          basePrice: 0,
+          currency: data.paymentSettings?.currency || "EGP",
+          rules: [],
+          restrictions: [],
+        };
+        updatedById.set(newProp.id, newProp);
+        createdCount++;
+      }
+    }
+
+    const nextData: Data = {
+      ...data,
+      properties: Array.from(updatedById.values()).sort((a, b) =>
+        a.name.localeCompare(b.name)
+      ),
+    };
+
+    const ok = await save(nextData);
+    if (ok) {
+      setNotice(
+        `Linked ${linkedCount} apartment(s)${createdCount ? ` & created ${createdCount} new` : ""}. Syncing iCal feeds…`
+      );
+      void syncNow(undefined, nextData);
+    }
   }
 
   function exportVestaCsv() {
@@ -1205,6 +1438,7 @@ export default function Home() {
     const next = {
       ...b,
       guest: b.guest.trim(),
+      guestEmail: b.type === "block" ? undefined : (b.guestEmail || "").trim(),
       blockCategory: b.type === "block" ? b.blockCategory : undefined,
       amount: b.type === "block" ? "" : b.amount,
       source: b.type === "block" ? "Block" : b.source,
@@ -2301,13 +2535,27 @@ export default function Home() {
                         update delays may vary.
                       </p>
                     </div>
-                    <button
-                      className="primary"
-                      disabled={syncing || !ready}
-                      onClick={() => syncNow()}
-                    >
-                      {syncing ? "Refreshing…" : "Refresh all feeds"}
-                    </button>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        className="secondary"
+                        disabled={!ready || syncing}
+                        onClick={() => {
+                          setBulkIcalText("");
+                          setBulkCreateMissing(false);
+                          setFormError("");
+                          setModal("bulkIcal");
+                        }}
+                      >
+                        <Icons name="upload" /> Bulk Import iCal
+                      </button>
+                      <button
+                        className="primary"
+                        disabled={syncing || !ready}
+                        onClick={() => syncNow()}
+                      >
+                        {syncing ? "Refreshing…" : "Refresh all feeds"}
+                      </button>
+                    </div>
                   </div>
                   <div className="tablewrap">
                     <table>
@@ -3139,6 +3387,8 @@ export default function Home() {
               <h2>
                 {modal === "paymentSettings"
                   ? "Direct Payment Settings (InstaPay & IBAN)"
+                  : modal === "bulkIcal"
+                    ? "Bulk Upload Apartments & iCal Links"
                   : modal === "restriction"
                     ? "Booking restriction"
                   : modal === "calendar"
@@ -3603,6 +3853,125 @@ export default function Home() {
                 </div>
               </form>
             )}
+            {modal === "bulkIcal" && (
+              <form onSubmit={applyBulkIcal}>
+                <p className="mutedblock" style={{ marginTop: 0, marginBottom: 12 }}>
+                  Upload a CSV exported from Google Sheets (or paste rows directly from Excel / Google Sheets) with{" "}
+                  <b>Apartment Name</b> and <b>iCal URL</b>. Apartments are matched by name, linked, and synced immediately.
+                </p>
+                <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      const csv = [
+                        "Property Name,iCal Link",
+                        ...(vestaIcalSeed as { name: string; ical: string }[]).map(
+                          (x) => `"${x.name.replace(/"/g, '""')}",${x.ical}`
+                        ),
+                      ].join("\n");
+                      setBulkIcalText(csv);
+                      setBulkCreateMissing(true);
+                      setFormError("");
+                    }}
+                  >
+                    Load Vesta Sheet ({vestaIcalSeed.length} Apartments)
+                  </button>
+                </div>
+                <label>
+                  Upload CSV / TSV file
+                  <input
+                    type="file"
+                    accept=".csv,.tsv,.txt"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const txt = await file.text();
+                      setBulkIcalText(txt);
+                      setFormError("");
+                    }}
+                  />
+                </label>
+                <label>
+                  Or paste rows (Name, iCal URL)
+                  <textarea
+                    rows={6}
+                    value={bulkIcalText}
+                    onChange={(e) => {
+                      setBulkIcalText(e.target.value);
+                      setFormError("");
+                    }}
+                    placeholder={"Apartment Name,iCal URL\nZamalek Nile View 2BR,https://www.airbnb.com/calendar/ical/...\nMaadi Garden Studio,https://admin.booking.com/..."}
+                  />
+                </label>
+                <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8, fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={bulkCreateMissing}
+                    onChange={(e) => setBulkCreateMissing(e.target.checked)}
+                    style={{ width: "auto" }}
+                  />
+                  Create missing apartments automatically if name is not in PMS
+                </label>
+                {bulkIcalPreview.length > 0 && (
+                  <div style={{ marginTop: 12 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+                      Preview: {bulkIcalPreview.filter((r) => !r.error && r.matched).length} matched ·{" "}
+                      {bulkIcalPreview.filter((r) => !r.error && !r.matched).length} unmatched ·{" "}
+                      {bulkIcalPreview.filter((r) => r.error).length} invalid
+                    </div>
+                    <div className="tablewrap" style={{ maxHeight: 210, overflowY: "auto" }}>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th>File Name</th>
+                            <th>PMS Match</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {bulkIcalPreview.slice(0, 100).map((r) => (
+                            <tr key={r.rowNum}>
+                              <td>{r.rowNum}</td>
+                              <td>{r.rawName || "—"}</td>
+                              <td>{r.matched ? r.matched.name : bulkCreateMissing && !r.error ? "+ New apartment" : "Not found"}</td>
+                              <td>
+                                {r.error ? (
+                                  <span className="tag warn">{r.error}</span>
+                                ) : r.matched ? (
+                                  <span className="tag ok">Ready</span>
+                                ) : bulkCreateMissing ? (
+                                  <span className="tag ok">Will create</span>
+                                ) : (
+                                  <span className="tag warn">Skipped</span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+                {formError && <div className="error">{formError}</div>}
+                <div className="dialogfoot">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setModal(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={saving || syncing || !bulkIcalPreview.some((r) => !r.error && (r.matched || bulkCreateMissing))}
+                  >
+                    {saving || syncing ? "Linking & Syncing…" : "Link & Sync iCal"}
+                  </button>
+                </div>
+              </form>
+            )}
             {modal === "restriction" && restriction && (
               <form onSubmit={saveRestriction}>
                 <label>
@@ -3979,6 +4348,17 @@ export default function Home() {
                   )}
                   {b.type !== "block" && (
                     <>
+                      <label>
+                        Guest Email
+                        <input
+                          type="email"
+                          value={b.guestEmail || ""}
+                          onChange={(e) =>
+                            setB({ ...b, guestEmail: e.target.value })
+                          }
+                          placeholder="guest@example.com"
+                        />
+                      </label>
                       <label>
                         Guest Phone / WhatsApp
                         <input
