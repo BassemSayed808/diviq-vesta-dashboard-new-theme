@@ -39,3 +39,10 @@ body{background:#fafafa;color:#111113}
 .prop-picker-item.selected{background:#7a1e38;color:#ffffff}
 .prop-picker-item small{font-size:11px;opacity:.78;font-weight:400}
 .amount-hint{font-size:11.5px;color:#7a1e38;font-weight:500;margin-top:2px}
+
+.timeline-row{height:68px;overflow:hidden}
+.pricecell.vesta-priced{background:#f0fdf4}
+.pricecell.vesta-priced small{color:#15803d;font-weight:600}
+.pricing-sync-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 16px;background:#f8fafc;border-top:1px solid var(--border);font-size:12px;color:#334155}
+.pricing-progress{flex:1;max-width:260px;height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden}
+.pricing-progress>div{height:100%;background:var(--burgundy,#721c24);transition:width .2s ease}

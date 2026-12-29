@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useState, useRef, useMemo, memo, useCallback } from "react";
 import {
   type Property,
   type Booking,
@@ -51,6 +51,218 @@ function findVestaIcal(name: string): string {
     ""
   );
 }
+
+export interface YearPricingCache {
+  updatedAt: string;
+  prices: Record<string, Record<string, number>>;
+  dayUpdatedAt: Record<string, string>;
+}
+
+const ROW_HEIGHT = 68;
+
+function resolveDisplayPrice(
+  x: Property,
+  d: string,
+  vestaPropPrices: Record<string, number> | undefined,
+  vestaEgpRate: number
+): { amount: number; rule?: Rule; source: "rule" | "vesta" | "base" } {
+  const baseRes = nightlyPrice(x, d);
+  if (baseRes.rule) {
+    return { amount: baseRes.amount, rule: baseRes.rule, source: "rule" };
+  }
+  const vestaUsd = vestaPropPrices?.[d];
+  if (typeof vestaUsd === "number" && vestaUsd > 0) {
+    const cur = (x.currency || "EGP").toUpperCase();
+    const converted =
+      cur === "EGP" ? Math.round(vestaUsd * vestaEgpRate) : Math.round(vestaUsd * 100) / 100;
+    return { amount: converted, source: "vesta" };
+  }
+  return { amount: baseRes.amount, source: "base" };
+}
+
+interface TimelineRowProps {
+  x: Property;
+  view: string;
+  days: string[];
+  start: string;
+  span: number;
+  todayStr: string;
+  isStale: boolean;
+  propBookings: Booking[];
+  conflictIds: Set<string>;
+  allConflicts: Booking[];
+  vestaPropPrices: Record<string, number> | undefined;
+  vestaEgpRate: number;
+  onOpenProp: (x: Property) => void;
+  onOpenPrice: (x: Property, d?: string) => void;
+  onOpenBooking: (b?: Booking, pid?: string, d?: string) => void;
+  onOpenRestriction: (pid?: string, r?: Restriction) => void;
+  diffFn: (a: string, b: string) => number;
+}
+
+const TimelinePropertyRow = memo(function TimelinePropertyRow({
+  x,
+  view,
+  days,
+  start,
+  span,
+  todayStr,
+  isStale,
+  propBookings,
+  conflictIds,
+  allConflicts,
+  vestaPropPrices,
+  vestaEgpRate,
+  onOpenProp,
+  onOpenPrice,
+  onOpenBooking,
+  onOpenRestriction,
+  diffFn,
+}: TimelineRowProps) {
+  return (
+    <div className="timeline-row" style={{ height: ROW_HEIGHT }}>
+      <button
+        className="unit"
+        onClick={() => (view === "Pricing" ? onOpenPrice(x) : onOpenProp(x))}
+      >
+        <span className="uniticon">
+          <Icons name="building" />
+        </span>
+        <span>
+          <b>{x.name}</b>
+          <small>
+            {view === "Pricing"
+              ? (x.currency || "EGP") + " " + (x.basePrice ?? 0) + " / night"
+              : (x.area || "No area") + " · " + x.bedrooms + " BR"}
+            {isStale && view !== "Pricing" ? " · sync needed" : ""}
+          </small>
+        </span>
+        <span className={"mode-dot " + x.mode} title={x.mode} />
+      </button>
+      <div
+        className="cells"
+        style={{
+          gridTemplateColumns: "repeat(" + span + ",1fr)",
+        }}
+      >
+        {view === "Pricing"
+          ? days.map((d) => {
+              const r = resolveDisplayPrice(x, d, vestaPropPrices, vestaEgpRate);
+              return (
+                <button
+                  key={d}
+                  title={
+                    r.rule?.name ||
+                    (r.source === "vesta" ? "Vesta live price" : "Base price")
+                  }
+                  className={
+                    "cell pricecell " +
+                    (r.source === "rule"
+                      ? "adjusted"
+                      : r.source === "vesta"
+                        ? "vesta-priced"
+                        : "")
+                  }
+                  onClick={() => onOpenPrice(x, d)}
+                >
+                  <b>
+                    {r.amount.toLocaleString("en-US", {
+                      maximumFractionDigits: 2,
+                    })}
+                  </b>
+                  <small>
+                    {x.currency || "EGP"}
+                    {r.rule?.kind === "discount"
+                      ? " · -" + r.rule.value + "%"
+                      : r.source === "vesta"
+                        ? " · Vesta"
+                        : ""}
+                  </small>
+                </button>
+              );
+            })
+          : days.map((d) => {
+              const stopped = isStopSell(x, d);
+              const hasRestr = (x.restrictions || []).some(
+                (r) => r.start <= d && d < r.end
+              );
+              return (
+                <button
+                  aria-label={"Add reservation " + x.name + " " + d}
+                  key={d}
+                  className={
+                    "cell " +
+                    (d === todayStr ? "today" : "") +
+                    (isStale ? " unverified" : "") +
+                    (stopped ? " stopped" : "")
+                  }
+                  title={
+                    stopped
+                      ? "Stop sell"
+                      : (x.restrictions || [])
+                          .filter((r) => r.start <= d && d < r.end)
+                          .map((r) => restrictionLabels[r.kind])
+                          .join(", ") || "Add reservation"
+                  }
+                  onClick={() =>
+                    stopped
+                      ? onOpenRestriction(
+                          x.id,
+                          x.restrictions?.find(
+                            (r) =>
+                              r.kind === "stopSell" && r.start <= d && d < r.end
+                          )
+                        )
+                      : onOpenBooking(undefined, x.id, d)
+                  }
+                >
+                  {stopped ? (
+                    <small>Stop sell</small>
+                  ) : (
+                    <>
+                      <span>+</span>
+                      {hasRestr && (
+                        <i
+                          className="restriction-dot"
+                          aria-label="Restriction applies"
+                        />
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+        {view === "Timeline" &&
+          propBookings.map((b) => {
+            const l = Math.max(0, diffFn(start, b.start)),
+              r = Math.min(span, diffFn(start, b.end));
+            const isConf =
+              conflictIds.has(b.id) ||
+              (b.imported && allConflicts.some((cx) => overlaps(cx, b)));
+            return (
+              <button
+                className={"booking " + b.type + (isConf ? " conflict" : "")}
+                key={b.id}
+                style={{
+                  left: "calc(" + (l / span) * 100 + "% + 3px)",
+                  width: "calc(" + ((r - l) / span) * 100 + "% - 6px)",
+                }}
+                onClick={() => onOpenBooking(b)}
+                title={b.guest + " · " + b.start + " – " + b.end}
+              >
+                <b>{b.guest}</b>
+                <small>
+                  {b.type === "block"
+                    ? b.blockCategory || "Blocked"
+                    : b.source || b.type}
+                </small>
+              </button>
+            );
+          })}
+      </div>
+    </div>
+  );
+});
 
 export interface VestaRow {
   id: number;
@@ -205,6 +417,11 @@ export default function Home() {
   const [start, setStart] = useState(today);
   const [span, setSpan] = useState(14);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 120);
+    return () => clearTimeout(t);
+  }, [query]);
   const [mode, setMode] = useState("all");
   const [area, setArea] = useState("all");
   const [available, setAvailable] = useState(false);
@@ -279,6 +496,175 @@ export default function Home() {
     text: string;
   }>({ type: "", text: `Loaded ${(vestaSeed as VestaRow[]).length} Vesta properties` });
   const [cloudSync, setCloudSync] = useState(false);
+
+  // 365-day Year Pricing state & Virtual Scroll state
+  const [yearPricing, setYearPricing] = useState<YearPricingCache>({
+    updatedAt: "",
+    prices: {},
+    dayUpdatedAt: {},
+  });
+  const [yearPricingLoaded, setYearPricingLoaded] = useState(false);
+  const [yearUpdating, setYearUpdating] = useState(false);
+  const [yearProgress, setYearProgress] = useState<{
+    done: number;
+    total: number;
+    phase: string;
+  }>({ done: 0, total: 365, phase: "" });
+  const yearAbortRef = useRef<AbortController | null>(null);
+  const timelineWrapRef = useRef<HTMLDivElement | null>(null);
+  const [scrollState, setScrollState] = useState({ top: 0, height: 600 });
+  const scrollRafRef = useRef<number | null>(null);
+
+  const handleTimelineScroll = useCallback(() => {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const el = timelineWrapRef.current;
+      if (el) {
+        setScrollState((prev) =>
+          prev.top === el.scrollTop && prev.height === el.clientHeight
+            ? prev
+            : { top: el.scrollTop, height: el.clientHeight || 600 }
+        );
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (view !== "Pricing" || yearPricingLoaded) return;
+    let active = true;
+    fetch("/api/pricing/year", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json: { ok?: boolean; cache?: YearPricingCache }) => {
+        if (!active) return;
+        if (json?.ok && json.cache) {
+          setYearPricing(json.cache);
+        }
+        setYearPricingLoaded(true);
+      })
+      .catch(() => {
+        if (active) setYearPricingLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [view, yearPricingLoaded]);
+
+  useEffect(() => {
+    if (view !== "Timeline" && view !== "Pricing") return;
+    const el = timelineWrapRef.current;
+    if (el) {
+      setScrollState({ top: el.scrollTop, height: el.clientHeight || 600 });
+    }
+  }, [view, span]);
+
+  async function startYearPricingUpdate() {
+    if (yearUpdating) return;
+    const ac = new AbortController();
+    yearAbortRef.current = ac;
+    setYearUpdating(true);
+
+    const baseDate = today();
+    const all365 = Array.from({ length: 365 }, (_, i) => add(baseDate, i));
+    const visibleSet = new Set(
+      Array.from({ length: span }, (_, i) => add(start, i))
+    );
+    const visibleFirst = all365.filter((d) => visibleSet.has(d));
+    const remaining = all365.filter((d) => !visibleSet.has(d));
+    const orderedDates = [...visibleFirst, ...remaining];
+
+    setYearProgress({
+      done: 0,
+      total: orderedDates.length,
+      phase: "Updating visible dates first...",
+    });
+
+    const BATCH_SIZE = 5;
+    let completed = 0;
+
+    try {
+      for (let i = 0; i < orderedDates.length; i += BATCH_SIZE) {
+        if (ac.signal.aborted) break;
+        const chunk = orderedDates.slice(i, i + BATCH_SIZE);
+        const phase =
+          i < visibleFirst.length
+            ? "Updating visible dates..."
+            : "Updating full year in background...";
+
+        setYearProgress({ done: completed, total: orderedDates.length, phase });
+
+        const resp = await fetch("/api/vesta/scrape", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batch_dates: chunk,
+            guests: 2,
+            lite: true,
+          }),
+          signal: ac.signal,
+        });
+        const payload = (await resp.json()) as {
+          ok?: boolean;
+          byDate?: Record<string, Record<string, number>>;
+          error?: string;
+        };
+        if (!resp.ok || !payload.ok || !payload.byDate) {
+          throw new Error(payload.error || `HTTP ${resp.status}`);
+        }
+
+        const pricesPatch: Record<string, Record<string, number>> = {};
+        for (const [dateStr, propMap] of Object.entries(payload.byDate)) {
+          for (const [propKey, usdPrice] of Object.entries(propMap)) {
+            if (!pricesPatch[propKey]) pricesPatch[propKey] = {};
+            pricesPatch[propKey][dateStr] = usdPrice;
+          }
+        }
+
+        setYearPricing((prev) => {
+          const nextPrices = { ...prev.prices };
+          const nextDayUpd = { ...prev.dayUpdatedAt };
+          const nowIso = new Date().toISOString();
+          for (const [pk, dMap] of Object.entries(pricesPatch)) {
+            nextPrices[pk] = { ...(nextPrices[pk] || {}), ...dMap };
+          }
+          for (const d of chunk) nextDayUpd[d] = nowIso;
+          return {
+            updatedAt: nowIso,
+            prices: nextPrices,
+            dayUpdatedAt: nextDayUpd,
+          };
+        });
+
+        await fetch("/api/pricing/year", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pricesPatch, dates: chunk }),
+          signal: ac.signal,
+        }).catch(() => {});
+
+        completed += chunk.length;
+        setYearProgress({ done: completed, total: orderedDates.length, phase });
+      }
+      if (!ac.signal.aborted) {
+        setNotice("365-day Vesta pricing updated!");
+        setTimeout(() => setNotice(""), 4000);
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        setError(
+          `Pricing update paused: ${err instanceof Error ? err.message : "Network error"}`
+        );
+      }
+    } finally {
+      setYearUpdating(false);
+      yearAbortRef.current = null;
+    }
+  }
+
+  function stopYearPricingUpdate() {
+    yearAbortRef.current?.abort();
+    setYearUpdating(false);
+  }
   const modalRef = useRef(modal);
   modalRef.current = modal;
   const savingRef = useRef(saving);
@@ -959,26 +1345,47 @@ export default function Home() {
       properties: data.properties.map((x) => (x.id === p.id ? p : x)),
     });
   };
-  const end = add(start, span),
-    days = Array.from({ length: span }, (_, i) => add(start, i)),
-    overlap = (x: Booking, a: string, z: string) => x.start < z && x.end > a;
-  const filtered = data.properties.filter(
-    (x) =>
-      (mode === "all" || x.mode === mode) &&
-      (area === "all" || x.area === area) &&
-      (!query ||
-        [x.name, x.area, x.company]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.toLowerCase())) &&
-      (!available ||
-        (arrival < departure &&
-          !stale(x) &&
-          !restrictionError(x, arrival, departure) &&
-          !data.bookings.some(
-            (b) => b.property === x.id && overlap(b, arrival, departure)
-          )))
+  const end = add(start, span);
+  const days = useMemo(
+    () => Array.from({ length: span }, (_, i) => add(start, i)),
+    [start, span]
   );
+  const overlap = (x: Booking, a: string, z: string) => x.start < z && x.end > a;
+  const filtered = useMemo(
+    () =>
+      data.properties.filter(
+        (x) =>
+          (mode === "all" || x.mode === mode) &&
+          (area === "all" || x.area === area) &&
+          (!debouncedQuery ||
+            [x.name, x.area, x.company]
+              .join(" ")
+              .toLowerCase()
+              .includes(debouncedQuery.toLowerCase())) &&
+          (!available ||
+            (arrival < departure &&
+              !stale(x) &&
+              !restrictionError(x, arrival, departure) &&
+              !data.bookings.some(
+                (b) => b.property === x.id && overlap(b, arrival, departure)
+              )))
+      ),
+    [data.properties, data.bookings, data.calendar, mode, area, debouncedQuery, available, arrival, departure]
+  );
+  const visibleBookingsByProp = useMemo(() => {
+    const map = new Map<string, Booking[]>();
+    for (const bk of data.bookings) {
+      if (bk.start < end && bk.end > start) {
+        let arr = map.get(bk.property);
+        if (!arr) {
+          arr = [];
+          map.set(bk.property, arr);
+        }
+        arr.push(bk);
+      }
+    }
+    return map;
+  }, [data.bookings, start, end]);
   const todayBookings = data.bookings.filter((x) =>
       overlap(x, today(), add(today(), 1))
     ),
@@ -2189,6 +2596,26 @@ export default function Home() {
                           e.target.value && setStart(e.target.value)
                         }
                       />
+                      {view === "Pricing" && (
+                        <>
+                          {yearUpdating ? (
+                            <button
+                              className="secondary"
+                              onClick={stopYearPricingUpdate}
+                            >
+                              Stop ({yearProgress.done}/{yearProgress.total})
+                            </button>
+                          ) : (
+                            <button
+                              className="primary"
+                              onClick={startYearPricingUpdate}
+                              title="Fetch 365-day live Vesta prices (visible month first)"
+                            >
+                              Update 365d Prices
+                            </button>
+                          )}
+                        </>
+                      )}
                       <select
                         aria-label="Timeline length"
                         value={span}
@@ -2207,7 +2634,36 @@ export default function Home() {
                       </select>
                     </div>
                   </div>
-                  <div className="timeline-wrap">
+                  {view === "Pricing" && (yearUpdating || yearPricing.updatedAt) && (
+                    <div className="pricing-sync-bar">
+                      {yearUpdating ? (
+                        <>
+                          <span>
+                            {yearProgress.phase} ({yearProgress.done} /{" "}
+                            {yearProgress.total} days)
+                          </span>
+                          <div className="pricing-progress">
+                            <div
+                              style={{
+                                width: `${Math.round((yearProgress.done / Math.max(1, yearProgress.total)) * 100)}%`,
+                              }}
+                            />
+                          </div>
+                        </>
+                      ) : (
+                        <span className="muted">
+                          Vesta 365d cache synced:{" "}
+                          {new Date(yearPricing.updatedAt).toLocaleString()} ·{" "}
+                          {Object.keys(yearPricing.prices).length} properties
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div
+                    className="timeline-wrap"
+                    ref={timelineWrapRef}
+                    onScroll={handleTimelineScroll}
+                  >
                     <div
                       className="timeline"
                       style={{ minWidth: 260 + span * 65 }}
@@ -2241,181 +2697,57 @@ export default function Home() {
                           ))}
                         </div>
                       </div>
-                      {filtered.map((x) => (
-                        <div className="timeline-row" key={x.id}>
-                          <button
-                            className="unit"
-                            onClick={() =>
-                              view === "Pricing" ? openPrice(x) : openP(x)
-                            }
-                          >
-                            <span className="uniticon">
-                              <Icons name="building" />
-                            </span>
-                            <span>
-                              <b>{x.name}</b>
-                              <small>
-                                {view === "Pricing"
-                                  ? (x.currency || "EGP") +
-                                    " " +
-                                    (x.basePrice ?? 0) +
-                                    " / night"
-                                  : (x.area || "No area") +
-                                    " · " +
-                                    x.bedrooms +
-                                    " BR"}
-                                {stale(x) && view !== "Pricing"
-                                  ? " · sync needed"
-                                  : ""}
-                              </small>
-                            </span>
-                            <span
-                              className={"mode-dot " + x.mode}
-                              title={x.mode}
-                            />
-                          </button>
-                          <div
-                            className="cells"
-                            style={{
-                              gridTemplateColumns: "repeat(" + span + ",1fr)",
-                            }}
-                          >
-                            {view === "Pricing"
-                              ? days.map((d) => {
-                                  const r = nightlyPrice(x, d);
-                                  return (
-                                    <button
-                                      key={d}
-                                      title={r.rule?.name || "Base price"}
-                                      className={
-                                        "cell pricecell " +
-                                        (r.rule ? "adjusted" : "")
-                                      }
-                                      onClick={() => openPrice(x, d)}
-                                    >
-                                      <b>
-                                        {r.amount.toLocaleString("en-US", {
-                                          maximumFractionDigits: 2,
-                                        })}
-                                      </b>
-                                      <small>
-                                        {x.currency || "EGP"}
-                                        {r.rule?.kind === "discount"
-                                          ? " · -" + r.rule.value + "%"
-                                          : ""}
-                                      </small>
-                                    </button>
-                                  );
-                                })
-                              : days.map((d) => (
-                                  <button
-                                    aria-label={
-                                      "Add reservation " + x.name + " " + d
-                                    }
-                                    key={d}
-                                    className={
-                                      "cell " +
-                                      (d === today() ? "today" : "") +
-                                      (stale(x) ? " unverified" : "") +
-                                      (isStopSell(x, d) ? " stopped" : "")
-                                    }
-                                    title={
-                                      isStopSell(x, d)
-                                        ? "Stop sell"
-                                        : (x.restrictions || [])
-                                            .filter(
-                                              (r) =>
-                                                r.start <= d && d < r.end
-                                            )
-                                            .map(
-                                              (r) => restrictionLabels[r.kind]
-                                            )
-                                            .join(", ") || "Add reservation"
-                                    }
-                                    onClick={() =>
-                                      isStopSell(x, d)
-                                        ? openRestriction(
-                                            x.id,
-                                            x.restrictions?.find(
-                                              (r) =>
-                                                r.kind === "stopSell" &&
-                                                r.start <= d &&
-                                                d < r.end
-                                            )
-                                          )
-                                        : openB(undefined, x.id, d)
-                                    }
-                                  >
-                                    {isStopSell(x, d) ? (
-                                      <small>Stop sell</small>
-                                    ) : (
-                                      <>
-                                        <span>+</span>
-                                        {(x.restrictions || []).some(
-                                          (r) => r.start <= d && d < r.end
-                                        ) && (
-                                          <i
-                                            className="restriction-dot"
-                                            aria-label="Restriction applies"
-                                          />
-                                        )}
-                                      </>
-                                    )}
-                                  </button>
-                                ))}
-                            {view === "Timeline" &&
-                              data.bookings
-                                .filter(
-                                  (b) =>
-                                    b.property === x.id &&
-                                    overlap(b, start, end)
-                                )
-                                .map((b) => {
-                                  const l = Math.max(0, diff(start, b.start)),
-                                    r = Math.min(span, diff(start, b.end));
-                                  return (
-                                    <button
-                                      className={
-                                        "booking " +
-                                        b.type +
-                                        (conflicts.some(
-                                          (x) => x.id === b.id
-                                        ) ||
-                                        (b.imported &&
-                                          conflicts.some((x) =>
-                                            overlaps(x, b)
-                                          ))
-                                          ? " conflict"
-                                          : "")
-                                      }
-                                      key={b.id}
-                                      style={{
-                                        left:
-                                          "calc(" +
-                                          (l / span) * 100 +
-                                          "% + 3px)",
-                                        width:
-                                          "calc(" +
-                                          ((r - l) / span) * 100 +
-                                          "% - 6px)",
-                                      }}
-                                      onClick={() => openB(b)}
-                                      title={
-                                        b.guest + " · " + b.start + " – " + b.end
-                                      }
-                                    >
-                                      <b>{b.guest}</b>
-                                      <small>
-                                        {b.type === "block"
-                                          ? b.blockCategory || "Blocked"
-                                          : b.source || b.type}
-                                      </small>
-                                    </button>
-                                  );
-                                })}
-                          </div>
-                        </div>
-                      ))}
+                      {(() => {
+                        const startIdx = Math.max(
+                          0,
+                          Math.floor(scrollState.top / ROW_HEIGHT) - 5
+                        );
+                        const endIdx = Math.min(
+                          filtered.length,
+                          Math.ceil(
+                            (scrollState.top + scrollState.height) / ROW_HEIGHT
+                          ) + 5
+                        );
+                        const topPad = startIdx * ROW_HEIGHT;
+                        const bottomPad = Math.max(
+                          0,
+                          (filtered.length - endIdx) * ROW_HEIGHT
+                        );
+                        const todayStr = today();
+                        const conflictIds = new Set(conflicts.map((c) => c.id));
+                        return (
+                          <>
+                            {topPad > 0 && <div style={{ height: topPad }} />}
+                            {filtered.slice(startIdx, endIdx).map((x) => (
+                              <TimelinePropertyRow
+                                key={x.id}
+                                x={x}
+                                view={view}
+                                days={days}
+                                start={start}
+                                span={span}
+                                todayStr={todayStr}
+                                isStale={stale(x)}
+                                propBookings={visibleBookingsByProp.get(x.id) || []}
+                                conflictIds={conflictIds}
+                                allConflicts={conflicts}
+                                vestaPropPrices={
+                                  yearPricing.prices[normalizePropName(x.name)]
+                                }
+                                vestaEgpRate={vestaEgpRate}
+                                onOpenProp={openP}
+                                onOpenPrice={openPrice}
+                                onOpenBooking={openB}
+                                onOpenRestriction={openRestriction}
+                                diffFn={diff}
+                              />
+                            ))}
+                            {bottomPad > 0 && (
+                              <div style={{ height: bottomPad }} />
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                   {view === "Timeline" ? (

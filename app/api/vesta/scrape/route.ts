@@ -117,6 +117,71 @@ async function fetchJsonPaginated<T>(
   return items;
 }
 
+function normalizePropKey(name: string): string {
+  return decodeHtml(name)
+    .toLowerCase()
+    .replace(/^vesta\s*[-–—|]?\s*/i, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function addDaysIso(d: string, n: number): string {
+  return new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+}
+
+async function scrapeDayPricesLite(
+  fromDate: string,
+  guests: number
+): Promise<Record<string, number>> {
+  const toDate = addDaysIso(fromDate, 1);
+  const pricingKey = `guest_${crypto.randomBytes(16).toString("hex")}`;
+
+  // Sync all 4 destinations in parallel for this pricingKey
+  await Promise.all(
+    Object.values(LOCATION_MAP).map(async ({ cookie }) => {
+      const syncCookies = [
+        `wc_guest_pricing_key=${pricingKey}`,
+        `from_date=${fromDate}`,
+        `to_date=${toDate}`,
+        `g_guests=${guests}`,
+        `location=${cookie}`,
+      ].join("; ");
+      const shopResp = await fetch(`${BASE_URL}/shop/`, {
+        headers: {
+          "User-Agent": USER_AGENT,
+          Accept: "text/html",
+          Cookie: syncCookies,
+        },
+        cache: "no-store",
+      });
+      await shopResp.text();
+    })
+  );
+
+  const baseCookies = [
+    `wc_guest_pricing_key=${pricingKey}`,
+    `from_date=${fromDate}`,
+    `to_date=${toDate}`,
+    `g_guests=${guests}`,
+  ].join("; ");
+
+  const wcProducts = await fetchJsonPaginated<{
+    id: number;
+    name?: string;
+    prices?: { price?: string | number };
+  }>(`${BASE_URL}/wp-json/wc/store/v1/products?per_page=100&page={page}`, baseCookies);
+
+  const byProp: Record<string, number> = {};
+  for (const prod of wcProducts) {
+    const price = Number(prod.prices?.price || 0) || 0;
+    if (price > 0 && prod.name) {
+      const key = normalizePropKey(prod.name);
+      if (key) byProp[key] = price;
+    }
+  }
+  return byProp;
+}
+
 export async function POST(req: Request) {
   try {
     const body = (await req.json().catch(() => ({}))) as {
@@ -125,7 +190,50 @@ export async function POST(req: Request) {
       guests?: number;
       location?: string;
       include_unavailable?: boolean;
+      batch_dates?: string[];
+      lite?: boolean;
     };
+
+    // Batch lite mode for 365-day pricing calendar
+    if (Array.isArray(body.batch_dates) && body.batch_dates.length > 0) {
+      const validDates = body.batch_dates
+        .map((d) => String(d).trim())
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .slice(0, 7);
+      if (validDates.length === 0) {
+        return Response.json(
+          { ok: false, error: "No valid YYYY-MM-DD dates in batch_dates." },
+          { status: 400 }
+        );
+      }
+      const guests = Math.max(1, Math.min(20, Number(body.guests || 2)));
+      const byDate: Record<string, Record<string, number>> = {};
+
+      // Run up to 3 dates concurrently to stay fast without overloading Vesta
+      const concurrency = 3;
+      for (let i = 0; i < validDates.length; i += concurrency) {
+        const chunk = validDates.slice(i, i + concurrency);
+        const results = await Promise.all(
+          chunk.map(async (d) => ({
+            date: d,
+            prices: await scrapeDayPricesLite(d, guests),
+          }))
+        );
+        for (const res of results) {
+          byDate[res.date] = res.prices;
+        }
+      }
+
+      return Response.json(
+        {
+          ok: true,
+          scraped_at: new Date().toISOString(),
+          dates: validDates,
+          byDate,
+        },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
 
     const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
     const plus3 = new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10);
