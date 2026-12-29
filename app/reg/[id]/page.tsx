@@ -161,6 +161,45 @@ export default function RegistrationCardPage() {
 
   const { booking, property } = bundle;
   const nights = calcNights(booking.start, booking.end);
+  const isElGouna = /gouna/i.test(`${property?.area || ""} ${property?.name || ""}`);
+  const customMapUrl = (property?.locationUrl || "").trim();
+  const mapUrl = /^https?:\/\//i.test(customMapUrl)
+    ? customMapUrl
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([property?.name, property?.area].filter(Boolean).join(" ") || "Egypt")}`;
+  const rulesList = isElGouna
+    ? [
+        "All guests are subject to approval by the El Gouna Community in accordance with its rules and regulations. The approval process and any disapprovals are entirely beyond VESTA’s control, and the Community does not provide reasons for rejected IDs.",
+        "Please send a clear copy of the passport or valid ID for all guests at least 24 to 48 hours before arrival to arrange entry permits. For same-day bookings, IDs must be sent before 3:00 PM (Cairo time). All guest IDs must be submitted to El Gouna Community for approval according to the community rules.",
+        "Guest Communication: For all reservations, excluding last minute bookings, guest will be contacted three days prior to their arrival.",
+        "Access Code: The access code will be sent to the guest at the official check-in time of 3:00 PM (Egypt local time).",
+        "Amount should be collected 7 days before arrival to avoid automated cancellation.",
+        "Guests will be requested to sign an online registration card upon arrival.",
+        "Self-Check in and out — Check-in: 3:00 PM · Check-out: 12:00 PM.",
+        "No late check out is permitted.",
+        "No early check in is permitted.",
+        "Smoking Not Allowed.",
+        "A USD 300 security deposit will be held on your credit card during your stay and released after check-out.",
+        "Guests may also be asked to provide a valid Egyptian residence or visit visa, where applicable.",
+        "Pets allowed upon prior approval; however, aggressive dog breeds are strictly prohibited.",
+        "Proof of relation may be asked to be provided to us (example: Marriage Certificate).",
+        "Unmarried couples, visitors and mixed groups are not allowed.",
+      ]
+    : [
+        "Please send a clear copy of the passport or valid ID for all guests at least 24 to 48 hours before arrival to arrange entry permits. For same-day bookings, IDs must be sent before 3:00 PM (Cairo time), so we can provide entry permits.",
+        "Guest Communication: For all reservations, excluding last minute bookings, guest will be contacted three days prior to their arrival.",
+        "Access Code: The access code will be sent to the guest at the official check-in time of 3:00 PM (Egypt local time).",
+        "Amount should be collected 7 days before arrival to avoid automated cancellation.",
+        "Guest will be requested to sign an online registration card upon arrival.",
+        "Self-Check in and out — Check-in: 3:00 PM · Check-out: 12:00 PM.",
+        "No late check out is permitted.",
+        "No early check in is permitted.",
+        "Smoking Not Allowed.",
+        "A USD 300 security deposit will be held on your credit card during your stay and released after check-out.",
+        "Guests may also be asked to provide a valid Egyptian residence or visit visa, where applicable.",
+        "Pets Not allowed.",
+        "Proof of relation may be asked to be provided to us (example: Marriage Certificate).",
+        "Unmarried couples, visitors and mixed groups are not allowed.",
+      ];
 
   return (
     <div style={pageWrap} className="print-page-wrap">
@@ -272,6 +311,16 @@ export default function RegistrationCardPage() {
                 {property.area} · {property.bedrooms} BR
               </div>
             )}
+            <div style={{ marginTop: 4 }}>
+              <a
+                href={mapUrl}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: 12, color: "#721c24", fontWeight: 600, textDecoration: "none" }}
+              >
+                View Apartment Location on Map ↗
+              </a>
+            </div>
           </div>
           <div>
             <div style={labelCap}>Guest Name</div>
@@ -315,22 +364,14 @@ export default function RegistrationCardPage() {
           }}
         >
           <div style={{ fontWeight: 700, marginBottom: 6 }}>
-            Confirmation & House Rules
+            Confirmation &amp; House Rules ({isElGouna ? "El Gouna" : "Cairo"})
           </div>
           <ul style={{ margin: 0, paddingLeft: 18 }}>
-            <li>
-              I confirm that the apartment details, check-in/out dates, and
-              accommodation rates listed above are accurate.
-            </li>
-            <li>
-              I acknowledge receipt of the apartment in good condition and agree
-              to comply with building rules, quiet hours, and no-unauthorized-party
-              policies.
-            </li>
-            <li>
-              I agree to be responsible for any damages beyond normal wear and
-              tear during my stay.
-            </li>
+            {rulesList.map((ruleText, i) => (
+              <li key={i} style={{ marginBottom: 4 }}>
+                {ruleText}
+              </li>
+            ))}
           </ul>
         </div>
 

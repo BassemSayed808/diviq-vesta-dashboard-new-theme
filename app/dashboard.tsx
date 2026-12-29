@@ -1744,7 +1744,11 @@ export default function Home() {
     });
 
   const sendGuestEmail = async (
-    kind: "booking_confirmation" | "payment_confirmed",
+    kind:
+      | "booking_confirmation"
+      | "payment_confirmed"
+      | "payment_link"
+      | "registration_card",
     targetBooking: Booking
   ): Promise<{ ok: boolean; error?: string }> => {
     const to = (targetBooking.guestEmail || "").trim();
@@ -1765,6 +1769,8 @@ export default function Home() {
           to,
           guestName: targetBooking.guest,
           propertyName: prop?.name || "DIVIQ Residence",
+          propertyArea: prop?.area || "",
+          propertyLocationUrl: prop?.locationUrl || "",
           start: targetBooking.start,
           end: targetBooking.end,
           amount: targetBooking.amount || "—",
@@ -4062,6 +4068,14 @@ export default function Home() {
                   </label>
                 </div>
                 <label>
+                  Location / Google Maps URL (optional)
+                  <input
+                    value={p.locationUrl || ""}
+                    onChange={(e) => setP({ ...p, locationUrl: e.target.value })}
+                    placeholder="https://maps.google.com/..."
+                  />
+                </label>
+                <label>
                   iCal URL (optional)
                   <input
                     type="url"
@@ -4956,34 +4970,66 @@ export default function Home() {
                           Invoice (Fatwora) PDF ↗
                         </a>
                         {b.guestEmail && (
-                          <button
-                            type="button"
-                            className="secondary"
-                            disabled={sendingEmail}
-                            onClick={async () => {
-                              const res = await sendGuestEmail("booking_confirmation", b);
-                              if (res.ok) {
-                                const stamped: Booking = {
-                                  ...b,
-                                  confirmationEmailSentAt: new Date().toISOString(),
-                                };
-                                setB(stamped);
-                                await save({
-                                  ...data,
-                                  bookings: data.bookings.map((x) => (x.id === b.id ? stamped : x)),
-                                });
-                                setNotice(`Confirmation email sent to ${b.guestEmail}.`);
-                              } else {
-                                setFormError(`Email error: ${res.error}`);
-                              }
-                            }}
-                          >
-                            {sendingEmail
-                              ? "Sending…"
-                              : b.confirmationEmailSentAt
-                                ? "Resend Confirmation Email"
-                                : "Send Confirmation Email"}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={sendingEmail}
+                              onClick={async () => {
+                                const res = await sendGuestEmail("payment_link", b);
+                                if (res.ok) {
+                                  setNotice(`Payment link email sent to ${b.guestEmail}.`);
+                                } else {
+                                  setFormError(`Email error: ${res.error}`);
+                                }
+                              }}
+                            >
+                              {sendingEmail ? "Sending…" : "Send Payment Link Email"}
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={sendingEmail}
+                              onClick={async () => {
+                                const res = await sendGuestEmail("registration_card", b);
+                                if (res.ok) {
+                                  setNotice(`RC & location email sent to ${b.guestEmail}.`);
+                                } else {
+                                  setFormError(`Email error: ${res.error}`);
+                                }
+                              }}
+                            >
+                              {sendingEmail ? "Sending…" : "Send RC Email"}
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={sendingEmail}
+                              onClick={async () => {
+                                const res = await sendGuestEmail("booking_confirmation", b);
+                                if (res.ok) {
+                                  const stamped: Booking = {
+                                    ...b,
+                                    confirmationEmailSentAt: new Date().toISOString(),
+                                  };
+                                  setB(stamped);
+                                  await save({
+                                    ...data,
+                                    bookings: data.bookings.map((x) => (x.id === b.id ? stamped : x)),
+                                  });
+                                  setNotice(`Confirmation email sent to ${b.guestEmail}.`);
+                                } else {
+                                  setFormError(`Email error: ${res.error}`);
+                                }
+                              }}
+                            >
+                              {sendingEmail
+                                ? "Sending…"
+                                : b.confirmationEmailSentAt
+                                  ? "Resend Confirmation Email"
+                                  : "Send Confirmation Email"}
+                            </button>
+                          </>
                         )}
                         {b.guestEmail && b.paymentStatus === "paid" && (
                           <button
