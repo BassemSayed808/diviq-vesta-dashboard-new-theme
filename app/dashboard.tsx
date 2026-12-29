@@ -802,12 +802,25 @@ export default function Home() {
   const savingRef = useRef(saving);
   savingRef.current = saving;
 
+  function enrichPropertyLocations(d: Data): Data {
+    let changed = false;
+    const properties = d.properties.map((x) => {
+      if (x.locationUrl) return x;
+      const loc = findVestaLocation(x.name);
+      if (!loc) return x;
+      changed = true;
+      return { ...x, locationUrl: loc };
+    });
+    return changed ? { ...d, properties } : d;
+  }
+
   async function loadCloudWorkspace(silent = false) {
     try {
       const r = await fetch("/api/workspace", { cache: "no-store" });
       if (!r.ok) return false;
-      const remote = (await r.json()) as Data;
-      if (Array.isArray(remote.properties) && Array.isArray(remote.bookings)) {
+      const rawRemote = (await r.json()) as Data;
+      if (Array.isArray(rawRemote.properties) && Array.isArray(rawRemote.bookings)) {
+        const remote = enrichPropertyLocations(rawRemote);
         setCloudSync(true);
         if (!silent || remote.revision !== dataRef.current.revision) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
@@ -833,8 +846,9 @@ export default function Home() {
           if (raw) {
             const parsed = JSON.parse(raw) as Data;
             if (Array.isArray(parsed.properties) && Array.isArray(parsed.bookings)) {
-              dataRef.current = parsed;
-              setData(parsed);
+              const enriched = enrichPropertyLocations(parsed);
+              dataRef.current = enriched;
+              setData(enriched);
             }
           }
         } catch {
@@ -1115,6 +1129,10 @@ export default function Home() {
           existing.ical = matchedIcal;
           existing.mode = "external";
         }
+        if (!existing.locationUrl) {
+          const loc = findVestaLocation(r.name);
+          if (loc) existing.locationUrl = loc;
+        }
       } else {
         const created: Property = {
           id: `vesta-${r.id}`,
@@ -1302,6 +1320,7 @@ export default function Home() {
           mode: "external",
           ical: r.validUrl,
           exportToken: existing.exportToken || feedToken(),
+          locationUrl: existing.locationUrl || findVestaLocation(existing.name),
         });
         linkedCount++;
       } else if (bulkCreateMissing) {
@@ -1316,6 +1335,7 @@ export default function Home() {
           exportToken: feedToken(),
           basePrice: 0,
           currency: data.paymentSettings?.currency || "EGP",
+          locationUrl: findVestaLocation(r.rawName),
           rules: [],
           restrictions: [],
         };
