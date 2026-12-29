@@ -121,7 +121,7 @@ function normalizePropKey(name: string): string {
   return decodeHtml(name)
     .toLowerCase()
     .replace(/^vesta\s*[-–—|]?\s*/i, "")
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
     .trim();
 }
 
@@ -131,9 +131,10 @@ function addDaysIso(d: string, n: number): string {
 
 async function scrapeDayPricesLite(
   fromDate: string,
-  guests: number
+  guests: number,
+  nights = 1
 ): Promise<Record<string, number>> {
-  const toDate = addDaysIso(fromDate, 1);
+  const toDate = addDaysIso(fromDate, nights);
   const pricingKey = `guest_${crypto.randomBytes(16).toString("hex")}`;
 
   // Sync all 4 destinations in parallel for this pricingKey
@@ -176,7 +177,9 @@ async function scrapeDayPricesLite(
     const price = Number(prod.prices?.price || 0) || 0;
     if (price > 0 && prod.name) {
       const key = normalizePropKey(prod.name);
-      if (key) byProp[key] = price;
+      if (key) {
+        byProp[key] = nights === 2 ? Math.round(price * 2 * 100) / 100 : price;
+      }
     }
   }
   return byProp;
@@ -208,19 +211,30 @@ export async function POST(req: Request) {
       }
       const guests = Math.max(1, Math.min(20, Number(body.guests || 2)));
       const byDate: Record<string, Record<string, number>> = {};
+      const min2ByDate: Record<string, Record<string, number>> = {};
 
-      // Run up to 3 dates concurrently to stay fast without overloading Vesta
-      const concurrency = 3;
+      // Run up to 2 dates concurrently (each date checks 1-night + 2-night fallback)
+      const concurrency = 2;
       for (let i = 0; i < validDates.length; i += concurrency) {
         const chunk = validDates.slice(i, i + concurrency);
         const results = await Promise.all(
-          chunk.map(async (d) => ({
-            date: d,
-            prices: await scrapeDayPricesLite(d, guests),
-          }))
+          chunk.map(async (d) => {
+            const [prices1N, prices2N] = await Promise.all([
+              scrapeDayPricesLite(d, guests, 1),
+              scrapeDayPricesLite(d, guests, 2),
+            ]);
+            const min2Only: Record<string, number> = {};
+            for (const [k, total2N] of Object.entries(prices2N)) {
+              if (!prices1N[k]) {
+                min2Only[k] = total2N;
+              }
+            }
+            return { date: d, prices: prices1N, min2Prices: min2Only };
+          })
         );
         for (const res of results) {
           byDate[res.date] = res.prices;
+          min2ByDate[res.date] = res.min2Prices;
         }
       }
 
@@ -230,6 +244,7 @@ export async function POST(req: Request) {
           scraped_at: new Date().toISOString(),
           dates: validDates,
           byDate,
+          min2ByDate,
         },
         { headers: { "Cache-Control": "no-store" } }
       );

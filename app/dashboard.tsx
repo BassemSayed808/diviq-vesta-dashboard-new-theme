@@ -55,29 +55,62 @@ function findVestaIcal(name: string): string {
 export interface YearPricingCache {
   updatedAt: string;
   prices: Record<string, Record<string, number>>;
+  min2Prices?: Record<string, Record<string, number>>;
   dayUpdatedAt: Record<string, string>;
 }
 
 const ROW_HEIGHT = 68;
 
+type DisplayPriceResult = {
+  amount: number;
+  rule?: Rule;
+  booking?: Booking;
+  source: "rule" | "vesta" | "vesta-2n" | "booked" | "base";
+};
+
+function convertVestaUsd(usd: number, currency: string | undefined, vestaEgpRate: number): number {
+  const cur = (currency || "EGP").toUpperCase();
+  return cur === "EGP" ? Math.round(usd * vestaEgpRate) : Math.round(usd * 100) / 100;
+}
+
 function resolveDisplayPrice(
   x: Property,
   d: string,
   vestaPropPrices: Record<string, number> | undefined,
-  vestaEgpRate: number
-): { amount: number; rule?: Rule; source: "rule" | "vesta" | "base" } {
+  vestaMin2Prices: Record<string, number> | undefined,
+  vestaEgpRate: number,
+  propBookings: Booking[],
+  yearDaySynced: boolean
+): DisplayPriceResult {
+  const activeBooking = propBookings.find((b) => b.start <= d && d < b.end);
+  if (activeBooking || isStopSell(x, d)) {
+    return { amount: 0, booking: activeBooking, source: "booked" };
+  }
   const baseRes = nightlyPrice(x, d);
   if (baseRes.rule) {
     return { amount: baseRes.amount, rule: baseRes.rule, source: "rule" };
   }
   const vestaUsd = vestaPropPrices?.[d];
   if (typeof vestaUsd === "number" && vestaUsd > 0) {
-    const cur = (x.currency || "EGP").toUpperCase();
-    const converted =
-      cur === "EGP" ? Math.round(vestaUsd * vestaEgpRate) : Math.round(vestaUsd * 100) / 100;
-    return { amount: converted, source: "vesta" };
+    return {
+      amount: convertVestaUsd(vestaUsd, x.currency, vestaEgpRate),
+      source: "vesta",
+    };
   }
-  return { amount: baseRes.amount, source: "base" };
+  const vesta2NUsd = vestaMin2Prices?.[d];
+  if (typeof vesta2NUsd === "number" && vesta2NUsd > 0) {
+    return {
+      amount: convertVestaUsd(vesta2NUsd, x.currency, vestaEgpRate),
+      source: "vesta-2n",
+    };
+  }
+  if (baseRes.amount > 0) {
+    return { amount: baseRes.amount, source: "base" };
+  }
+  if (yearDaySynced) {
+    return { amount: 0, source: "booked" };
+  }
+  return { amount: 0, source: "base" };
 }
 
 interface TimelineRowProps {
@@ -92,6 +125,8 @@ interface TimelineRowProps {
   conflictIds: Set<string>;
   allConflicts: Booking[];
   vestaPropPrices: Record<string, number> | undefined;
+  vestaMin2Prices: Record<string, number> | undefined;
+  yearDayUpdatedAt: Record<string, string>;
   vestaEgpRate: number;
   onOpenProp: (x: Property) => void;
   onOpenPrice: (x: Property, d?: string) => void;
@@ -112,6 +147,8 @@ const TimelinePropertyRow = memo(function TimelinePropertyRow({
   conflictIds,
   allConflicts,
   vestaPropPrices,
+  vestaMin2Prices,
+  yearDayUpdatedAt,
   vestaEgpRate,
   onOpenProp,
   onOpenPrice,
@@ -119,6 +156,36 @@ const TimelinePropertyRow = memo(function TimelinePropertyRow({
   onOpenRestriction,
   diffFn,
 }: TimelineRowProps) {
+  const dayResults =
+    view === "Pricing"
+      ? days.map((d) =>
+          resolveDisplayPrice(
+            x,
+            d,
+            vestaPropPrices,
+            vestaMin2Prices,
+            vestaEgpRate,
+            propBookings,
+            Boolean(yearDayUpdatedAt[d])
+          )
+        )
+      : [];
+
+  const min2Spans: { idx: number; cols: number; amount: number; d: string }[] = [];
+  if (view === "Pricing") {
+    for (let i = 0; i < days.length; i++) {
+      if (dayResults[i].source === "vesta-2n") {
+        const cols = Math.min(2, days.length - i);
+        min2Spans.push({
+          idx: i,
+          cols,
+          amount: dayResults[i].amount,
+          d: days[i],
+        });
+        i += 1;
+      }
+    }
+  }
   return (
     <div className="timeline-row" style={{ height: ROW_HEIGHT }}>
       <button
@@ -146,38 +213,65 @@ const TimelinePropertyRow = memo(function TimelinePropertyRow({
         }}
       >
         {view === "Pricing"
-          ? days.map((d) => {
-              const r = resolveDisplayPrice(x, d, vestaPropPrices, vestaEgpRate);
+          ? days.map((d, idx) => {
+              const r = dayResults[idx];
+              const isBooked = r.source === "booked";
               return (
                 <button
                   key={d}
                   title={
-                    r.rule?.name ||
-                    (r.source === "vesta" ? "Vesta live price" : "Base price")
+                    isBooked
+                      ? r.booking
+                        ? `Booked: ${r.booking.guest || "Reserved"} (${r.booking.start} – ${r.booking.end})`
+                        : "Booked / Unavailable on Vesta"
+                      : r.rule?.name ||
+                        (r.source === "vesta"
+                          ? "Vesta live price"
+                          : r.source === "vesta-2n"
+                            ? "Vesta 2-night minimum stay"
+                            : "Base price")
                   }
                   className={
                     "cell pricecell " +
-                    (r.source === "rule"
-                      ? "adjusted"
-                      : r.source === "vesta"
-                        ? "vesta-priced"
-                        : "")
+                    (isBooked
+                      ? "booked"
+                      : r.source === "rule"
+                        ? "adjusted"
+                        : r.source === "vesta"
+                          ? "vesta-priced"
+                          : "")
                   }
                   onClick={() => onOpenPrice(x, d)}
                 >
-                  <b>
-                    {r.amount.toLocaleString("en-US", {
-                      maximumFractionDigits: 2,
-                    })}
-                  </b>
-                  <small>
-                    {x.currency || "EGP"}
-                    {r.rule?.kind === "discount"
-                      ? " · -" + r.rule.value + "%"
-                      : r.source === "vesta"
-                        ? " · Vesta"
-                        : ""}
-                  </small>
+                  {isBooked ? (
+                    <>
+                      <b>Booked</b>
+                      <small>{r.booking?.source || (r.booking ? "Reserved" : "Vesta")}</small>
+                    </>
+                  ) : r.source === "vesta-2n" ? (
+                    <>
+                      <b>—</b>
+                      <small>2N min</small>
+                    </>
+                  ) : (
+                    <>
+                      <b>
+                        {r.amount > 0
+                          ? r.amount.toLocaleString("en-US", {
+                              maximumFractionDigits: 2,
+                            })
+                          : "—"}
+                      </b>
+                      <small>
+                        {r.amount > 0 ? x.currency || "EGP" : "No rate"}
+                        {r.rule?.kind === "discount"
+                          ? " · -" + r.rule.value + "%"
+                          : r.source === "vesta"
+                            ? " · Vesta"
+                            : ""}
+                      </small>
+                    </>
+                  )}
                 </button>
               );
             })
@@ -232,6 +326,28 @@ const TimelinePropertyRow = memo(function TimelinePropertyRow({
                 </button>
               );
             })}
+        {view === "Pricing" &&
+          min2Spans.map((sp) => (
+            <button
+              key={`2n-${sp.d}`}
+              type="button"
+              className="price-span-2n"
+              style={{
+                left: `calc(${(sp.idx / span) * 100}% + 3px)`,
+                width: `calc(${(sp.cols / span) * 100}% - 6px)`,
+              }}
+              onClick={() => onOpenPrice(x, sp.d)}
+              title={`2-night minimum stay total (${sp.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${x.currency || "EGP"} for 2 nights · ${(sp.amount / 2).toLocaleString("en-US", { maximumFractionDigits: 2 })} / night)`}
+            >
+              <b>
+                {sp.amount.toLocaleString("en-US", {
+                  maximumFractionDigits: 2,
+                })}{" "}
+                {x.currency || "EGP"}
+              </b>
+              <small>2N min · Vesta</small>
+            </button>
+          ))}
         {view === "Timeline" &&
           propBookings.map((b) => {
             const l = Math.max(0, diffFn(start, b.start)),
@@ -501,6 +617,7 @@ export default function Home() {
   const [yearPricing, setYearPricing] = useState<YearPricingCache>({
     updatedAt: "",
     prices: {},
+    min2Prices: {},
     dayUpdatedAt: {},
   });
   const [yearPricingLoaded, setYearPricingLoaded] = useState(false);
@@ -579,7 +696,7 @@ export default function Home() {
       phase: "Updating visible dates first...",
     });
 
-    const BATCH_SIZE = 5;
+    const BATCH_SIZE = 3;
     let completed = 0;
 
     try {
@@ -606,6 +723,7 @@ export default function Home() {
         const payload = (await resp.json()) as {
           ok?: boolean;
           byDate?: Record<string, Record<string, number>>;
+          min2ByDate?: Record<string, Record<string, number>>;
           error?: string;
         };
         if (!resp.ok || !payload.ok || !payload.byDate) {
@@ -620,17 +738,30 @@ export default function Home() {
           }
         }
 
+        const min2PricesPatch: Record<string, Record<string, number>> = {};
+        for (const [dateStr, propMap] of Object.entries(payload.min2ByDate || {})) {
+          for (const [propKey, usdTotal2N] of Object.entries(propMap)) {
+            if (!min2PricesPatch[propKey]) min2PricesPatch[propKey] = {};
+            min2PricesPatch[propKey][dateStr] = usdTotal2N;
+          }
+        }
+
         setYearPricing((prev) => {
           const nextPrices = { ...prev.prices };
+          const nextMin2Prices = { ...(prev.min2Prices || {}) };
           const nextDayUpd = { ...prev.dayUpdatedAt };
           const nowIso = new Date().toISOString();
           for (const [pk, dMap] of Object.entries(pricesPatch)) {
             nextPrices[pk] = { ...(nextPrices[pk] || {}), ...dMap };
           }
+          for (const [pk, dMap] of Object.entries(min2PricesPatch)) {
+            nextMin2Prices[pk] = { ...(nextMin2Prices[pk] || {}), ...dMap };
+          }
           for (const d of chunk) nextDayUpd[d] = nowIso;
           return {
             updatedAt: nowIso,
             prices: nextPrices,
+            min2Prices: nextMin2Prices,
             dayUpdatedAt: nextDayUpd,
           };
         });
@@ -638,7 +769,7 @@ export default function Home() {
         await fetch("/api/pricing/year", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pricesPatch, dates: chunk }),
+          body: JSON.stringify({ pricesPatch, min2PricesPatch, dates: chunk }),
           signal: ac.signal,
         }).catch(() => {});
 
@@ -2734,6 +2865,10 @@ export default function Home() {
                                 vestaPropPrices={
                                   yearPricing.prices[normalizePropName(x.name)]
                                 }
+                                vestaMin2Prices={
+                                  yearPricing.min2Prices?.[normalizePropName(x.name)]
+                                }
+                                yearDayUpdatedAt={yearPricing.dayUpdatedAt}
                                 vestaEgpRate={vestaEgpRate}
                                 onOpenProp={openP}
                                 onOpenPrice={openPrice}

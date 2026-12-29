@@ -5,6 +5,7 @@ const YEAR_PRICING_KEY = "diviq:vesta:year-pricing";
 export interface YearPricingCache {
   updatedAt: string;
   prices: Record<string, Record<string, number>>;
+  min2Prices: Record<string, Record<string, number>>;
   dayUpdatedAt: Record<string, string>;
 }
 
@@ -12,8 +13,43 @@ function emptyCache(): YearPricingCache {
   return {
     updatedAt: "",
     prices: {},
+    min2Prices: {},
     dayUpdatedAt: {},
   };
+}
+
+function mergePricePatch(
+  target: Record<string, Record<string, number>>,
+  patch: Record<string, Record<string, number>> | undefined
+) {
+  if (!patch || typeof patch !== "object") return;
+  for (const [propKey, dateMap] of Object.entries(patch)) {
+    if (!dateMap || typeof dateMap !== "object") continue;
+    if (!target[propKey]) target[propKey] = {};
+    for (const [dateStr, price] of Object.entries(dateMap)) {
+      if (
+        /^\d{4}-\d{2}-\d{2}$/.test(dateStr) &&
+        typeof price === "number" &&
+        Number.isFinite(price) &&
+        price > 0
+      ) {
+        target[propKey][dateStr] = price;
+      }
+    }
+  }
+}
+
+function pruneOldPrices(
+  target: Record<string, Record<string, number>>,
+  cutoff: string
+) {
+  for (const propKey of Object.keys(target)) {
+    const map = target[propKey];
+    for (const d of Object.keys(map)) {
+      if (d < cutoff) delete map[d];
+    }
+    if (Object.keys(map).length === 0) delete target[propKey];
+  }
 }
 
 function getRedisConfig(): { url: string; token: string } | null {
@@ -47,6 +83,10 @@ async function redisGetCache(cfg: {
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
       prices:
         parsed.prices && typeof parsed.prices === "object" ? parsed.prices : {},
+      min2Prices:
+        parsed.min2Prices && typeof parsed.min2Prices === "object"
+          ? parsed.min2Prices
+          : {},
       dayUpdatedAt:
         parsed.dayUpdatedAt && typeof parsed.dayUpdatedAt === "object"
           ? parsed.dayUpdatedAt
@@ -115,6 +155,7 @@ export async function PUT(req: Request) {
   try {
     const body = (await req.json()) as {
       pricesPatch?: Record<string, Record<string, number>>;
+      min2PricesPatch?: Record<string, Record<string, number>>;
       dates?: string[];
     };
     const patch = body?.pricesPatch;
@@ -128,20 +169,8 @@ export async function PUT(req: Request) {
     const current = await redisGetCache(cfg);
     const nowIso = new Date().toISOString();
 
-    for (const [propKey, dateMap] of Object.entries(patch)) {
-      if (!dateMap || typeof dateMap !== "object") continue;
-      if (!current.prices[propKey]) current.prices[propKey] = {};
-      for (const [dateStr, price] of Object.entries(dateMap)) {
-        if (
-          /^\d{4}-\d{2}-\d{2}$/.test(dateStr) &&
-          typeof price === "number" &&
-          Number.isFinite(price) &&
-          price > 0
-        ) {
-          current.prices[propKey][dateStr] = price;
-        }
-      }
-    }
+    mergePricePatch(current.prices, patch);
+    mergePricePatch(current.min2Prices, body?.min2PricesPatch);
 
     if (Array.isArray(body.dates)) {
       for (const d of body.dates) {
@@ -153,13 +182,8 @@ export async function PUT(req: Request) {
 
     // Prune dates older than yesterday to keep cache compact over time
     const cutoff = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
-    for (const propKey of Object.keys(current.prices)) {
-      const map = current.prices[propKey];
-      for (const d of Object.keys(map)) {
-        if (d < cutoff) delete map[d];
-      }
-      if (Object.keys(map).length === 0) delete current.prices[propKey];
-    }
+    pruneOldPrices(current.prices, cutoff);
+    pruneOldPrices(current.min2Prices, cutoff);
     for (const d of Object.keys(current.dayUpdatedAt)) {
       if (d < cutoff) delete current.dayUpdatedAt[d];
     }
