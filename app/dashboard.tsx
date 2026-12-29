@@ -26,6 +26,7 @@ import {
 } from "../lib/calendar";
 import vestaSeed from "../lib/vesta-seed.json";
 import vestaIcalSeed from "../lib/vesta-ical-seed.json";
+import { findVestaLocation } from "../lib/vesta-locations";
 
 const normalizePropName = (s: string) =>
   s
@@ -1126,6 +1127,7 @@ export default function Home() {
           exportToken: feedToken(),
           basePrice: rate,
           currency: vestaCurrency,
+          locationUrl: findVestaLocation(r.name),
           rules: [],
         };
         nextProps.push(created);
@@ -1542,7 +1544,11 @@ export default function Home() {
       data.bookings.some((x) => x.imported && overlaps(x, b))
   );
   const openP = (x?: Property) => {
-    setP(x ? { ...x } : blankP());
+    setP(
+      x
+        ? { ...x, locationUrl: x.locationUrl || findVestaLocation(x.name) }
+        : blankP()
+    );
     setFormError("");
     setModal("property");
   };
@@ -1770,7 +1776,8 @@ export default function Home() {
           guestName: targetBooking.guest,
           propertyName: prop?.name || "DIVIQ Residence",
           propertyArea: prop?.area || "",
-          propertyLocationUrl: prop?.locationUrl || "",
+          propertyLocationUrl:
+            prop?.locationUrl || (prop ? findVestaLocation(prop.name) : ""),
           start: targetBooking.start,
           end: targetBooking.end,
           amount: targetBooking.amount || "—",

@@ -8,6 +8,7 @@ import {
   type PublicBookingBundle,
   updatePublicBooking,
 } from "../../../lib/guest-store";
+import { findVestaLocation } from "../../../lib/vesta-locations";
 
 export default function RegistrationCardPage() {
   const params = useParams<{ id: string }>();
@@ -162,7 +163,10 @@ export default function RegistrationCardPage() {
   const { booking, property } = bundle;
   const nights = calcNights(booking.start, booking.end);
   const isElGouna = /gouna/i.test(`${property?.area || ""} ${property?.name || ""}`);
-  const customMapUrl = (property?.locationUrl || "").trim();
+  const customMapUrl = (
+    property?.locationUrl ||
+    (property?.name ? findVestaLocation(property.name) : "")
+  ).trim();
   const mapUrl = /^https?:\/\//i.test(customMapUrl)
     ? customMapUrl
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([property?.name, property?.area].filter(Boolean).join(" ") || "Egypt")}`;

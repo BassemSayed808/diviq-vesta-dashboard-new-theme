@@ -1,0 +1,856 @@
+[
+  {
+    "id": 9532,
+    "name": "VESTA –  Luxury Studio – New Cairo (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.015980658507,31.4443202790225",
+    "lat": 30.015980658507,
+    "lng": 31.4443202790225
+  },
+  {
+    "id": 33690,
+    "name": "VESTA  – Luxury APT – 3BR – South Teseen (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0049051139147,31.4347198741519",
+    "lat": 30.0049051139147,
+    "lng": 31.4347198741519
+  },
+  {
+    "id": 10409,
+    "name": "VESTA – Luxury APT – 2BR – Heliopolis",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0789168298885,31.3372892228263",
+    "lat": 30.0789168298885,
+    "lng": 31.3372892228263
+  },
+  {
+    "id": 33809,
+    "name": "VESTA  – Luxury APT – 2BR – Zayed City (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 33824,
+    "name": "VESTA  – Luxury APT – 3BR – Zayed City (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 33815,
+    "name": "VESTA  – Luxury APT – 3BR – Zayed City (IV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 33830,
+    "name": "Luxury Duplex – 3BR – Zayed City (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 43704,
+    "name": "VESTA Luxury APT – 2Br – cfc (xc)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340625,31.4061875",
+    "lat": 30.0340625,
+    "lng": 31.4061875
+  },
+  {
+    "id": 5825,
+    "name": "VESTA – Luxury APT – 3BR – La Mirada",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=29.9995816,31.5073804",
+    "lat": 29.9995816,
+    "lng": 31.5073804
+  },
+  {
+    "id": 39346,
+    "name": "Luxury APT – 2BR – La Mirada (IV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.001022643596,31.506995741803",
+    "lat": 30.001022643596,
+    "lng": 31.506995741803
+  },
+  {
+    "id": 39308,
+    "name": "Luxury APT – 2BR – South Teseen (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0048982101804,31.4347258346346",
+    "lat": 30.0048982101804,
+    "lng": 31.4347258346346
+  },
+  {
+    "id": 39325,
+    "name": "Luxury APT – 3BR – South Teseen (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0049240200387,31.4347337840184",
+    "lat": 30.0049240200387,
+    "lng": 31.4347337840184
+  },
+  {
+    "id": 52122,
+    "name": "VESTA  – Luxury APT – 1BR – Rehab City",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0756168,31.4842279",
+    "lat": 30.0756168,
+    "lng": 31.4842279
+  },
+  {
+    "id": 52142,
+    "name": "VESTA  – Luxury APT – 2BR – Downtown (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0433,31.2383",
+    "lat": 30.0433,
+    "lng": 31.2383
+  },
+  {
+    "id": 10416,
+    "name": "VESTA  – Luxury APT – 2BR – Gardenia Residence",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0640312154562,31.4001245789902",
+    "lat": 30.0640312154562,
+    "lng": 31.4001245789902
+  },
+  {
+    "id": 28781,
+    "name": "VESTA  – Luxury APT – 2BR – La Mirada (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=29.9996622430541,31.5066180869701",
+    "lat": 29.9996622430541,
+    "lng": 31.5066180869701
+  },
+  {
+    "id": 29280,
+    "name": "VESTA  – Luxury APT – 2BR – La Mirada (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=29.9995767608975,31.5065537139538",
+    "lat": 29.9995767608975,
+    "lng": 31.5065537139538
+  },
+  {
+    "id": 4761,
+    "name": "VESTA  – Luxury APT – 2BR – Merghany",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0844395220662,31.3318946299451",
+    "lat": 30.0844395220662,
+    "lng": 31.3318946299451
+  },
+  {
+    "id": 33692,
+    "name": "VESTA  – Luxury APT – 2BR – South Teseen (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0049001315573,31.4347151171497",
+    "lat": 30.0049001315573,
+    "lng": 31.4347151171497
+  },
+  {
+    "id": 33696,
+    "name": "VESTA  – Luxury APT – 2BR – South Teseen (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0048863759752,31.4347230583481",
+    "lat": 30.0048863759752,
+    "lng": 31.4347230583481
+  },
+  {
+    "id": 32657,
+    "name": "VESTA  – Luxury APT – 2BR – Village Gate",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0103732,31.4947055",
+    "lat": 30.0103732,
+    "lng": 31.4947055
+  },
+  {
+    "id": 35132,
+    "name": "VESTA  – Luxury APT – 2BR – Zamalek (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0695571,31.2204693",
+    "lat": 30.0695571,
+    "lng": 31.2204693
+  },
+  {
+    "id": 33812,
+    "name": "VESTA  – Luxury APT – 2BR – Zayed City (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 17842,
+    "name": "VESTA  – Luxury APT – 3BR – Agouza",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0452125,31.2183906",
+    "lat": 30.0452125,
+    "lng": 31.2183906
+  },
+  {
+    "id": 6928,
+    "name": "VESTA  – Luxury APT – 3BR – New Cairo (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0160025794545,31.4444438654808",
+    "lat": 30.0160025794545,
+    "lng": 31.4444438654808
+  },
+  {
+    "id": 39962,
+    "name": "VESTA  – Luxury APT – 3BR – New Cairo (XXX)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0111875,31.4346719",
+    "lat": 30.0111875,
+    "lng": 31.4346719
+  },
+  {
+    "id": 33684,
+    "name": "VESTA  – Luxury APT – 3BR – South Teseen (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0049073435185,31.4347260978787",
+    "lat": 30.0049073435185,
+    "lng": 31.4347260978787
+  },
+  {
+    "id": 33820,
+    "name": "VESTA  – Luxury APT – 3BR – Zayed City (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 33818,
+    "name": "VESTA  – Luxury APT – 3BR – Zayed City (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 32654,
+    "name": "VESTA  – Luxury APT – 4BR – Agouza (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0450837,31.2185478",
+    "lat": 30.0450837,
+    "lng": 31.2185478
+  },
+  {
+    "id": 52168,
+    "name": "VESTA  – Luxury APT – 4BR – Agouza (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0453095201965,31.2184229401773",
+    "lat": 30.0453095201965,
+    "lng": 31.2184229401773
+  },
+  {
+    "id": 31646,
+    "name": "VESTA  – Luxury APT – 4BR – New Cairo (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0159625,31.4442656",
+    "lat": 30.0159625,
+    "lng": 31.4442656
+  },
+  {
+    "id": 31649,
+    "name": "VESTA  – Luxury APT – 4BR – New Cairo (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0159625,31.4442656",
+    "lat": 30.0159625,
+    "lng": 31.4442656
+  },
+  {
+    "id": 33827,
+    "name": "VESTA  – Luxury Duplex – 3BR – Zayed City I",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0172375,30.9731406",
+    "lat": 30.0172375,
+    "lng": 30.9731406
+  },
+  {
+    "id": 32660,
+    "name": "VESTA  – Luxury apt – 2BR – CFC (XII)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0344375,31.4091719",
+    "lat": 30.0344375,
+    "lng": 31.4091719
+  },
+  {
+    "id": 10954,
+    "name": "VESTA – Luxury APT – 1BR – Lake View Residence",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0224642417514,31.5406322180968",
+    "lat": 30.0224642417514,
+    "lng": 31.5406322180968
+  },
+  {
+    "id": 5684,
+    "name": "VESTA – Luxury APT – 1BR – Mountain View Residence",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0511136067856,31.5058459383453",
+    "lat": 30.0511136067856,
+    "lng": 31.5058459383453
+  },
+  {
+    "id": 5617,
+    "name": "VESTA – Luxury APT – 2BR – Cfc (XVIII)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0209507537324,31.4079089037048",
+    "lat": 30.0209507537324,
+    "lng": 31.4079089037048
+  },
+  {
+    "id": 36747,
+    "name": "VESTA – Luxury APT – 2BR – La Mirada (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.001005,31.506998",
+    "lat": 30.001005,
+    "lng": 31.506998
+  },
+  {
+    "id": 10374,
+    "name": "VESTA – Luxury APT – 2BR – New Cairo (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0158150812961,31.444084984388",
+    "lat": 30.0158150812961,
+    "lng": 31.444084984388
+  },
+  {
+    "id": 6974,
+    "name": "VESTA – Luxury APT – 3BR – New Cairo (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0159504996072,31.4443230190282",
+    "lat": 30.0159504996072,
+    "lng": 31.4443230190282
+  },
+  {
+    "id": 9546,
+    "name": "VESTA – Luxury APT – 3BR – New Cairo (V)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0157816,31.4438324",
+    "lat": 30.0157816,
+    "lng": 31.4438324
+  },
+  {
+    "id": 9567,
+    "name": "VESTA – Luxury APT- 1BR- AEON Tower",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0050875,30.9699531",
+    "lat": 30.0050875,
+    "lng": 30.9699531
+  },
+  {
+    "id": 10943,
+    "name": "VESTA – Luxury APT- 3BR – Cfc  (Xli)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0208280346602,31.4088625826289",
+    "lat": 30.0208280346602,
+    "lng": 31.4088625826289
+  },
+  {
+    "id": 6542,
+    "name": "VESTA – Luxury Apartment – 2BR – Heliopolis",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0875902309684,31.3449198121506",
+    "lat": 30.0875902309684,
+    "lng": 31.3449198121506
+  },
+  {
+    "id": 6501,
+    "name": "VESTA – Luxury Apt – 2BR – CFC (xxxv)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0335717448292,31.4093943931458",
+    "lat": 30.0335717448292,
+    "lng": 31.4093943931458
+  },
+  {
+    "id": 6526,
+    "name": "VESTA – Luxury Apt – 2Br – CFC (XXXIV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0344247412353,31.4089018955231",
+    "lat": 30.0344247412353,
+    "lng": 31.4089018955231
+  },
+  {
+    "id": 39791,
+    "name": "VESTA – Luxury Apt – 3BR – CFC (XLVI)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340945,31.4077587",
+    "lat": 30.0340945,
+    "lng": 31.4077587
+  },
+  {
+    "id": 42560,
+    "name": "VESTA – Luxury Apt- 3br – cfc (xlix)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340625,31.4061875",
+    "lat": 30.0340625,
+    "lng": 31.4061875
+  },
+  {
+    "id": 39982,
+    "name": "VESTA – Luxury Apt- 3br – cfc (xlvii)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340625,31.4061875",
+    "lat": 30.0340625,
+    "lng": 31.4061875
+  },
+  {
+    "id": 42580,
+    "name": "VESTA – Luxury Apt- 3br – cfc (xlviii)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340625,31.4061875",
+    "lat": 30.0340625,
+    "lng": 31.4061875
+  },
+  {
+    "id": 6865,
+    "name": "VESTA – Luxury Duplex APT – 4BR – Nasr City",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0538824540207,31.3296954448441",
+    "lat": 30.0538824540207,
+    "lng": 31.3296954448441
+  },
+  {
+    "id": 6565,
+    "name": "VESTA – Luxury Nile View APT – 2BR – Maadi (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=29.956304,31.253001",
+    "lat": 29.956304,
+    "lng": 31.253001
+  },
+  {
+    "id": 6558,
+    "name": "VESTA – Luxury Nile View APT – 2BR – Maadi (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=29.9726131379425,31.2356026104126",
+    "lat": 29.9726131379425,
+    "lng": 31.2356026104126
+  },
+  {
+    "id": 6911,
+    "name": "VESTA – Luxury Roof APT – 2BR – New Cairo (IV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0159227387564,31.4442799",
+    "lat": 30.0159227387564,
+    "lng": 31.4442799
+  },
+  {
+    "id": 9539,
+    "name": "VESTA – Luxury Studio – New Cairo (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0158283572698,31.4445228754603",
+    "lat": 30.0158283572698,
+    "lng": 31.4445228754603
+  },
+  {
+    "id": 6994,
+    "name": "VESTA – Luxury Villa – 4BR – EL Sheikh Zayed",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0173975727657,31.0104157412781",
+    "lat": 30.0173975727657,
+    "lng": 31.0104157412781
+  },
+  {
+    "id": 9581,
+    "name": "VESTA – Luxury Villa – 6BR – New Cairo",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0070625,31.4817031",
+    "lat": 30.0070625,
+    "lng": 31.4817031
+  },
+  {
+    "id": 5154,
+    "name": "VESTA – Luxury apt – 2BR – CFC (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340531,31.4061624",
+    "lat": 30.0340531,
+    "lng": 31.4061624
+  },
+  {
+    "id": 5208,
+    "name": "Vesta – Luxury APT – 2BR – cfc (xv)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340625,31.4061875",
+    "lat": 30.0340625,
+    "lng": 31.4061875
+  },
+  {
+    "id": 5223,
+    "name": "Vesta – Luxury Apt – 2BR – CFC (XVI)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0210755265049,31.4078554888245",
+    "lat": 30.0210755265049,
+    "lng": 31.4078554888245
+  },
+  {
+    "id": 5029,
+    "name": "Vesta – Luxury Apt – 2Br – Cfc (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.034046,31.406185",
+    "lat": 30.034046,
+    "lng": 31.406185
+  },
+  {
+    "id": 6004,
+    "name": "Vesta – Luxury Apt – 2Br – Cfc (XXV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340636610317,31.4061875",
+    "lat": 30.0340636610317,
+    "lng": 31.4061875
+  },
+  {
+    "id": 10950,
+    "name": "Vesta – Luxury Apt – 3BR – CFC (XLII)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0214763050324,31.4080108495892",
+    "lat": 30.0214763050324,
+    "lng": 31.4080108495892
+  },
+  {
+    "id": 5474,
+    "name": "Vesta – Luxury apt – 3Br – Cfc (IV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340531,31.4061624",
+    "lat": 30.0340531,
+    "lng": 31.4061624
+  },
+  {
+    "id": 20507,
+    "name": "Vesta – Luxury apt – 3Br – Cfc (X)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0340531,31.4061624",
+    "lat": 30.0340531,
+    "lng": 31.4061624
+  },
+  {
+    "id": 48225,
+    "name": "vesta luxury apt- 4br – new cairo lxxviii",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0498981628064,31.5334169723152",
+    "lat": 30.0498981628064,
+    "lng": 31.5334169723152
+  },
+  {
+    "id": 48205,
+    "name": "vesta – luxury apt – 3br – new cairo lxxvii",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0498675522151,31.5334474829339",
+    "lat": 30.0498675522151,
+    "lng": 31.5334474829339
+  },
+  {
+    "id": 44884,
+    "name": "VESTA – Luxury APT -1BR- Hera Tower",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=25.04068,55.2227009",
+    "lat": 25.04068,
+    "lng": 55.2227009
+  },
+  {
+    "id": 6491,
+    "name": "VESTA – Luxury Apt – 2Br – Riviera",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=25.1726589504103,55.3008786946899",
+    "lat": 25.1726589504103,
+    "lng": 55.3008786946899
+  },
+  {
+    "id": 6475,
+    "name": "VESTA – Luxury APT – 2BR – Arjan",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=25.0644359366803,55.2350104915405",
+    "lat": 25.0644359366803,
+    "lng": 55.2350104915405
+  },
+  {
+    "id": 37779,
+    "name": "VESTA – Luxury Studio – Hera tower",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=25.04068,55.2227009",
+    "lat": 25.04068,
+    "lng": 55.2227009
+  },
+  {
+    "id": 10915,
+    "name": "VESTA – Luxury Studio – Riviera",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=25.1727069199077,55.3006875",
+    "lat": 25.1727069199077,
+    "lng": 55.3006875
+  },
+  {
+    "id": 32241,
+    "name": "VESTA – Luxury Studio – Riviera (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=25.1726215071375,55.3009988290924",
+    "lat": 25.1726215071375,
+    "lng": 55.3009988290924
+  },
+  {
+    "id": 5109,
+    "name": "VESTA – Luxury APT – 1BR – Gcribs (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3955005,33.6419016",
+    "lat": 27.3955005,
+    "lng": 33.6419016
+  },
+  {
+    "id": 37740,
+    "name": "VESTA – Luxury APT – 1BR – Ancient sands",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4134625,33.6629844",
+    "lat": 27.4134625,
+    "lng": 33.6629844
+  },
+  {
+    "id": 4913,
+    "name": "VESTA – Luxury APT – 1BR – Sabina",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3821110094095,33.6648650225435",
+    "lat": 27.3821110094095,
+    "lng": 33.6648650225435
+  },
+  {
+    "id": 23941,
+    "name": "VESTA – Luxury APT – 2BR – Kamaran",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3777125,33.6543281",
+    "lat": 27.3777125,
+    "lng": 33.6543281
+  },
+  {
+    "id": 39985,
+    "name": "VESTA – Luxury APT – 2BR – Water Side",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3812375,33.6592969",
+    "lat": 27.3812375,
+    "lng": 33.6592969
+  },
+  {
+    "id": 37782,
+    "name": "VESTA – Luxury APT – 2BR – Joubal",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4084125,33.6699531",
+    "lat": 27.4084125,
+    "lng": 33.6699531
+  },
+  {
+    "id": 49042,
+    "name": "VESTA – Luxury APT – 2BR – Sabina (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3862625,33.6637969",
+    "lat": 27.3862625,
+    "lng": 33.6637969
+  },
+  {
+    "id": 35155,
+    "name": "VESTA – Luxury APT – 3BR – Gcribs",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3957125,33.6422344",
+    "lat": 27.3957125,
+    "lng": 33.6422344
+  },
+  {
+    "id": 50438,
+    "name": "VESTA – Luxury APT – 3BR – Ancient Hills",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4244625,33.6514531",
+    "lat": 27.4244625,
+    "lng": 33.6514531
+  },
+  {
+    "id": 10423,
+    "name": "VESTA – Luxury Villa – 4BR – Cyan",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4058375,33.6660156",
+    "lat": 27.4058375,
+    "lng": 33.6660156
+  },
+  {
+    "id": 10929,
+    "name": "VESTA – Luxury Villa – 5BR – White Villas",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3817375,33.6757656",
+    "lat": 27.3817375,
+    "lng": 33.6757656
+  },
+  {
+    "id": 6189,
+    "name": "VESTA – Luxury Villa – 3BR – Ancient Sands",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4121609881282,33.662130128125",
+    "lat": 27.4121609881282,
+    "lng": 33.662130128125
+  },
+  {
+    "id": 40056,
+    "name": "VESTA –  Luxury Villa – 3BR – White Villa (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3745375,33.6691406",
+    "lat": 27.3745375,
+    "lng": 33.6691406
+  },
+  {
+    "id": 31951,
+    "name": "VESTA – Luxury APT – 1BR – Fairway",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4117875,33.6625781",
+    "lat": 27.4117875,
+    "lng": 33.6625781
+  },
+  {
+    "id": 33557,
+    "name": "VESTA – Luxury APT – 1BR – Water Side Condos",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3812375,33.6597031",
+    "lat": 27.3812375,
+    "lng": 33.6597031
+  },
+  {
+    "id": 12414,
+    "name": "VESTA – Luxury APT – 2BR – Gcribs (III)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3944875,33.6423281",
+    "lat": 27.3944875,
+    "lng": 33.6423281
+  },
+  {
+    "id": 25270,
+    "name": "VESTA – Luxury APT – 2BR – Mangrovy",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4160375,33.6720156",
+    "lat": 27.4160375,
+    "lng": 33.6720156
+  },
+  {
+    "id": 5358,
+    "name": "VESTA – Luxury APT – 2BR – Upper Nubia",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=0,0",
+    "lat": 0,
+    "lng": 0
+  },
+  {
+    "id": 35360,
+    "name": "VESTA – Luxury APT – 3BR – Shedwan",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.399496,33.660671",
+    "lat": 27.399496,
+    "lng": 33.660671
+  },
+  {
+    "id": 17778,
+    "name": "VESTA – Luxury APT – 3BR – South Marina",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.402256,33.670907",
+    "lat": 27.402256,
+    "lng": 33.670907
+  },
+  {
+    "id": 42540,
+    "name": "VESTA – Luxury Twin House – 3BR – Nubia",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4034375,33.6737344",
+    "lat": 27.4034375,
+    "lng": 33.6737344
+  },
+  {
+    "id": 37759,
+    "name": "VESTA – Luxury Villa – 3BR – South Marina",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4018875,33.6707656",
+    "lat": 27.4018875,
+    "lng": 33.6707656
+  },
+  {
+    "id": 6238,
+    "name": "VESTA – Luxury Villa – 3BR – Tawila",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4007313839602,33.6603115904129",
+    "lat": 27.4007313839602,
+    "lng": 33.6603115904129
+  },
+  {
+    "id": 37423,
+    "name": "VESTA – Luxury Villa – 4BR – North Golf (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3942875,33.6728594",
+    "lat": 27.3942875,
+    "lng": 33.6728594
+  },
+  {
+    "id": 5298,
+    "name": "VESTA – Luxury Villa – 4BR – Tawila",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4017344079152,33.6610214170252",
+    "lat": 27.4017344079152,
+    "lng": 33.6610214170252
+  },
+  {
+    "id": 4799,
+    "name": "VESTA – Luxury Villa – 5BR – Sabina",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.3873470346914,33.6678778138195",
+    "lat": 27.3873470346914,
+    "lng": 33.6678778138195
+  },
+  {
+    "id": 5082,
+    "name": "VESTA – Superior APT – 1BR – West Golf",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.384488,33.669328",
+    "lat": 27.384488,
+    "lng": 33.669328
+  },
+  {
+    "id": 4730,
+    "name": "VESTA – Superior APT – 3BR – Abu Tig Marina",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4090346326164,33.6749484050072",
+    "lat": 27.4090346326164,
+    "lng": 33.6749484050072
+  },
+  {
+    "id": 4852,
+    "name": "VESTA – Superior APT – 3BR – New Marina",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.413147241182,33.6766935642992",
+    "lat": 27.413147241182,
+    "lng": 33.6766935642992
+  },
+  {
+    "id": 9518,
+    "name": "VESTA – Superior APT – 3BR – New Marina III",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.41335439,33.67666406",
+    "lat": 27.41335439,
+    "lng": 33.67666406
+  },
+  {
+    "id": 4925,
+    "name": "VESTA – Superior Villa – 3BR – North Golf I",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.39216,33.669418",
+    "lat": 27.39216,
+    "lng": 33.669418
+  },
+  {
+    "id": 4840,
+    "name": "VESTA – Superior Villa – 4BR – North Golf",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.392988,33.669634",
+    "lat": 27.392988,
+    "lng": 33.669634
+  },
+  {
+    "id": 4713,
+    "name": "VESTA – Luxury APT – 2BR – Golf (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8569136,33.9915007",
+    "lat": 26.8569136,
+    "lng": 33.9915007
+  },
+  {
+    "id": 49703,
+    "name": "VESTA – Luxury APT – 1BR – Soma Breeze",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8535625,34.0008125",
+    "lat": 26.8535625,
+    "lng": 34.0008125
+  },
+  {
+    "id": 48527,
+    "name": "VESTA – Luxury APT – 2BR – Bay Central",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8525625,33.9855625",
+    "lat": 26.8525625,
+    "lng": 33.9855625
+  },
+  {
+    "id": 4702,
+    "name": "VESTA – Superior Villa (I) – 2BR – Wadi Jebal",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.861914754635,33.9930709439252",
+    "lat": 26.861914754635,
+    "lng": 33.9930709439252
+  },
+  {
+    "id": 9525,
+    "name": "VESTA – Superior Villa – 2BR – Wadi Jebal (IV)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8632822278492,33.9907909316937",
+    "lat": 26.8632822278492,
+    "lng": 33.9907909316937
+  },
+  {
+    "id": 35649,
+    "name": "VESTA – Luxury Apt – 3BR – Marina Soma Bay",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8498367251408,33.9848522566525",
+    "lat": 26.8498367251408,
+    "lng": 33.9848522566525
+  },
+  {
+    "id": 10395,
+    "name": "VESTA – Luxury APT – 4BR – Marina Soma Bay",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8498591497377,33.9848754932541",
+    "lat": 26.8498591497377,
+    "lng": 33.9848754932541
+  },
+  {
+    "id": 35660,
+    "name": "VESTA – Luxury Villa – 2BR – Baywest",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8669232558162,33.9614641849283",
+    "lat": 26.8669232558162,
+    "lng": 33.9614641849283
+  },
+  {
+    "id": 32769,
+    "name": "VESTA – Luxury APT – 1BR – Mesca",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8653330489276,33.9670569173167",
+    "lat": 26.8653330489276,
+    "lng": 33.9670569173167
+  },
+  {
+    "id": 4610,
+    "name": "VESTA – Luxury APT – 2BR – Golf (I)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8569136,33.9915007",
+    "lat": 26.8569136,
+    "lng": 33.9915007
+  },
+  {
+    "id": 4641,
+    "name": "VESTA – Superior Villa (II) – 2BR – Wadi Jebal",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8618262212412,33.9930246758197",
+    "lat": 26.8618262212412,
+    "lng": 33.9930246758197
+  },
+  {
+    "id": 5334,
+    "name": "VESTA – Superior Villa (VIII) – 2BR – Wadi Jebal",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=26.8640974,33.9900728",
+    "lat": 26.8640974,
+    "lng": 33.9900728
+  },
+  {
+    "id": 53327,
+    "name": "VESTA  – Luxury APT – 2BR – Downtown (II)",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.043314254858,31.238293582542",
+    "lat": 30.043314254858,
+    "lng": 31.238293582542
+  },
+  {
+    "id": 53347,
+    "name": "VESTA  – Luxury APT – 3BR – El Manial",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0179375,31.2227969",
+    "lat": 30.0179375,
+    "lng": 31.2227969
+  },
+  {
+    "id": 53367,
+    "name": "VESTA  – Luxury APT- 4BR- AEON Tower",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=30.0040544359222,30.9673746622275",
+    "lat": 30.0040544359222,
+    "lng": 30.9673746622275
+  },
+  {
+    "id": 53414,
+    "name": "VESTA – Luxury Villa – 4BR – Ancient Sands",
+    "locationUrl": "https://www.google.com/maps/search/?api=1&query=27.4285875,33.6532656",
+    "lat": 27.4285875,
+    "lng": 33.6532656
+  }
+]
