@@ -27,6 +27,55 @@ import {
 import vestaSeed from "../lib/vesta-seed.json";
 import vestaIcalSeed from "../lib/vesta-ical-seed.json";
 import { findVestaLocation } from "../lib/vesta-locations";
+import { extractPaymentRefFromImage } from "../lib/receipt-ocr";
+
+const LEDGER_TYPE_LABELS: Record<LedgerEntryType, string> = {
+  booking_payment: "Booking Payment",
+  manual_income: "Manual Income",
+  refund: "Refunded",
+  forfeited_cancellation: "Cancelled (Retained)",
+  expense: "Expense / Payout",
+  adjustment: "Adjustment",
+};
+
+const LEDGER_STATUS_META: Record<
+  LedgerStatus,
+  { label: string; bg: string; color: string }
+> = {
+  paid: { label: "Paid", bg: "#e8f8f0", color: "#0b7a4b" },
+  pending_verification: {
+    label: "Pending Verification",
+    bg: "#eef0ff",
+    color: "#3b42d6",
+  },
+  refunded: { label: "Refunded", bg: "#fdecec", color: "#b42318" },
+  cancelled_retained: {
+    label: "Cancelled — Retained",
+    bg: "#fef3c7",
+    color: "#92400e",
+  },
+};
+
+const REFUND_REASON_PRESETS = [
+  "Guest cancelled within free-cancellation window",
+  "Mutual cancellation — full refund",
+  "Property / maintenance issue — refunded",
+  "Overbooking — refunded",
+];
+
+const RETAINED_REASON_PRESETS = [
+  "Cancelled after non-refundable deadline (funds retained)",
+  "No-show — full amount retained per policy",
+  "House rule violation (smoking / party / unauthorized guests)",
+  "Property damage / missing items deducted",
+];
+
+function signedLedgerAmount(row: LedgerEntry): number {
+  if (row.type === "refund" || row.type === "expense" || row.status === "refunded") {
+    return -Math.abs(row.amount);
+  }
+  return row.amount;
+}
 
 const normalizePropName = (s: string) =>
   s
@@ -575,9 +624,21 @@ export default function Home() {
   const [lightboxImg, setLightboxImg] = useState<{ src: string; title: string } | null>(null);
   const [ledgerQuery, setLedgerQuery] = useState("");
   const [ledgerProp, setLedgerProp] = useState("all");
+  const [ledgerType, setLedgerType] = useState("all");
   const [ledgerStatus, setLedgerStatus] = useState("all");
   const [ledgerFrom, setLedgerFrom] = useState("");
   const [ledgerTo, setLedgerTo] = useState("");
+  const [scanningRowId, setScanningRowId] = useState<string | null>(null);
+  const [manualScanning, setManualScanning] = useState(false);
+  const [ledgerActionModal, setLedgerActionModal] = useState<{
+    row: LedgerEntry;
+    mode: "note" | "refund" | "cancelled_retained";
+    notes: string;
+    reasonCategory: string;
+    reference: string;
+    amount: string;
+    releaseBooking: boolean;
+  } | null>(null);
   const [manualLedger, setManualLedger] = useState<{
     propertyId: string;
     guestName: string;
@@ -1891,6 +1952,49 @@ export default function Home() {
       }
     } else if (savedOk) {
       setNotice("Payment confirmed and recorded in Accounting Ledger.");
+    }
+  };
+
+  const scanLedgerRowRef = async (row: LedgerEntry, shot: string) => {
+    if (!shot) return;
+    setScanningRowId(row.id);
+    try {
+      const res = await extractPaymentRefFromImage(shot);
+      if (!res.ref) {
+        setError("Could not detect a reference number from this screenshot. You can enter it via Edit Note.");
+        return;
+      }
+      const curData = dataRef.current;
+      const existingIdx = (curData.ledger || []).findIndex(
+        (x) => x.id === row.id || (row.bookingId && x.bookingId === row.bookingId)
+      );
+      let nextLedger: LedgerEntry[];
+      if (existingIdx >= 0) {
+        nextLedger = (curData.ledger || []).map((x, idx) =>
+          idx === existingIdx
+            ? { ...x, reference: res.ref, updatedAt: new Date().toISOString() }
+            : x
+        );
+      } else {
+        nextLedger = [
+          { ...row, id: row.bookingId ? `ldg-${row.bookingId}` : row.id, reference: res.ref, updatedAt: new Date().toISOString() },
+          ...(curData.ledger || []),
+        ];
+      }
+      const nextBookings = row.bookingId
+        ? curData.bookings.map((bk) =>
+            bk.id === row.bookingId ? { ...bk, paymentRef: res.ref } : bk
+          )
+        : curData.bookings;
+      const ok = await save({ ...curData, ledger: nextLedger, bookings: nextBookings });
+      if (ok) {
+        setNotice(`Extracted Ref # ${res.ref} from screenshot.`);
+        setTimeout(() => setNotice(""), 4000);
+      }
+    } catch {
+      setError("Failed to scan screenshot.");
+    } finally {
+      setScanningRowId(null);
     }
   };
 
@@ -3477,6 +3581,7 @@ export default function Home() {
                 const allRows = [...pendingAsEntries, ...combinedPaidEntries];
                 const filteredRows = allRows.filter((row) => {
                   if (ledgerProp !== "all" && row.propertyId !== ledgerProp) return false;
+                  if (ledgerType !== "all" && row.type !== ledgerType) return false;
                   if (ledgerStatus !== "all" && row.status !== ledgerStatus) return false;
                   if (ledgerFrom && row.date < ledgerFrom) return false;
                   if (ledgerTo && row.date > ledgerTo) return false;
@@ -3486,21 +3591,51 @@ export default function Home() {
                       row.guestName.toLowerCase().includes(q) ||
                       row.reference.toLowerCase().includes(q) ||
                       row.propertyName.toLowerCase().includes(q) ||
-                      row.method.toLowerCase().includes(q);
+                      row.method.toLowerCase().includes(q) ||
+                      (row.notes || "").toLowerCase().includes(q) ||
+                      (row.reasonCategory || "").toLowerCase().includes(q);
                     if (!hit) return false;
                   }
                   return true;
                 });
 
-                const totalCollected = combinedPaidEntries
-                  .filter((r) => r.status === "paid")
-                  .reduce((acc, r) => acc + (r.type === "refund" ? -Math.abs(r.amount) : r.amount), 0);
+                const settledRows = combinedPaidEntries.filter((r) => r.status !== "pending_verification");
+                const grossCollected = settledRows
+                  .filter((r) => r.type === "booking_payment" || r.type === "manual_income" || (r.type === "adjustment" && r.amount >= 0))
+                  .filter((r) => r.status !== "refunded" && r.status !== "cancelled_retained")
+                  .reduce((acc, r) => acc + r.amount, 0);
+                const totalRetained = settledRows
+                  .filter((r) => r.type === "forfeited_cancellation" || r.status === "cancelled_retained")
+                  .reduce((acc, r) => acc + Math.abs(r.amount), 0);
+                const totalRefunded = settledRows
+                  .filter((r) => r.type === "refund" || r.status === "refunded")
+                  .reduce((acc, r) => acc + Math.abs(r.amount), 0);
+                const totalExpenses = settledRows
+                  .filter((r) => r.type === "expense")
+                  .reduce((acc, r) => acc + Math.abs(r.amount), 0);
+                const netBalance = settledRows.reduce((acc, r) => acc + signedLedgerAmount(r), 0);
                 const totalPending = pendingAsEntries.reduce((acc, r) => acc + r.amount, 0);
                 const defaultCur = data.paymentSettings?.currency || "EGP";
 
                 const exportLedgerCsv = () => {
-                  const headers = ["Date", "Guest", "Property", "Type", "Method", "Reference", "Amount", "Currency", "Status", "Has Screenshot", "Notes"];
+                  const headers = [
+                    "Date",
+                    "Guest / Payee",
+                    "Property",
+                    "Category / Type",
+                    "Method",
+                    "Reference #",
+                    "Signed Amount",
+                    "Currency",
+                    "Status",
+                    "Has Screenshot",
+                    "Reason Category",
+                    "Reason / Accounting Notes",
+                  ];
                   const csvEscape = (v: string | number) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+                  const filteredNet = filteredRows
+                    .filter((r) => r.status !== "pending_verification")
+                    .reduce((acc, r) => acc + signedLedgerAmount(r), 0);
                   const lines = [
                     headers.join(","),
                     ...filteredRows.map((row) => {
@@ -3510,18 +3645,20 @@ export default function Home() {
                         row.date,
                         row.guestName,
                         row.propertyName,
-                        row.type,
+                        LEDGER_TYPE_LABELS[row.type] || row.type,
                         row.method,
                         row.reference,
-                        row.amount,
+                        signedLedgerAmount(row),
                         row.currency,
-                        row.status,
+                        LEDGER_STATUS_META[row.status]?.label || row.status,
                         hasShot ? "Yes" : "No",
+                        row.reasonCategory || "",
                         row.notes || "",
                       ].map(csvEscape).join(",");
                     }),
+                    ["", "TOTAL NET (SETTLED)", "", "", "", "", filteredNet, defaultCur, "", "", "", `${filteredRows.length} rows`].map(csvEscape).join(","),
                   ].join("\r\n");
-                  const blob = new Blob([lines], { type: "text/csv;charset=utf-8;" });
+                  const blob = new Blob(["\uFEFF" + lines], { type: "text/csv;charset=utf-8;" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
@@ -3533,27 +3670,60 @@ export default function Home() {
                 return (
                   <div style={{ display: "grid", gap: 16 }}>
                     {/* KPI Cards */}
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))", gap: 12 }}>
                       <div className="tablecard" style={{ padding: 16 }}>
                         <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
-                          Total Collected (Paid)
+                          Gross Collected
                         </div>
-                        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: "#0b7a4b" }}>
-                          {totalCollected.toLocaleString()} {defaultCur}
+                        <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6, color: "#0b7a4b" }}>
+                          +{grossCollected.toLocaleString()} {defaultCur}
                         </div>
                         <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
-                          {combinedPaidEntries.length} confirmed transaction(s)
+                          Paid bookings &amp; income
                         </div>
                       </div>
                       <div className="tablecard" style={{ padding: 16 }}>
                         <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
-                          Pending Verification
+                          Cancelled (Retained)
                         </div>
-                        <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: "#3b42d6" }}>
-                          {totalPending.toLocaleString()} {defaultCur}
+                        <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6, color: "#92400e" }}>
+                          +{totalRetained.toLocaleString()} {defaultCur}
                         </div>
                         <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
-                          {pendingBookings.length} receipt(s) awaiting review
+                          Forfeited / policy violations
+                        </div>
+                      </div>
+                      <div className="tablecard" style={{ padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
+                          Refunded
+                        </div>
+                        <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6, color: "#b42318" }}>
+                          -{totalRefunded.toLocaleString()} {defaultCur}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
+                          Returned to guests
+                        </div>
+                      </div>
+                      <div className="tablecard" style={{ padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
+                          Expenses / Payouts
+                        </div>
+                        <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6, color: "#52525b" }}>
+                          -{totalExpenses.toLocaleString()} {defaultCur}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
+                          Owner payouts &amp; costs
+                        </div>
+                      </div>
+                      <div className="tablecard" style={{ padding: 16, border: "1.5px solid #18181b" }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: "#71717a", letterSpacing: "0.06em" }}>
+                          Net Balance
+                        </div>
+                        <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6, color: netBalance >= 0 ? "#18181b" : "#b42318" }}>
+                          {netBalance.toLocaleString()} {defaultCur}
+                        </div>
+                        <div style={{ fontSize: 12, color: "#71717a", marginTop: 4 }}>
+                          {settledRows.length} settled · {totalPending.toLocaleString()} pending
                         </div>
                       </div>
                       <div className="tablecard" style={{ padding: 16, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 8 }}>
@@ -3569,7 +3739,7 @@ export default function Home() {
                                 propertyId: data.properties[0]?.id || "",
                                 guestName: "",
                                 amount: "",
-                                method: "Cash",
+                                method: "InstaPay",
                                 reference: "",
                                 date: today(),
                                 type: "manual_income",
@@ -3581,7 +3751,7 @@ export default function Home() {
                             <Icons name="plus" /> Add Entry
                           </button>
                           <button type="button" className="secondary" onClick={exportLedgerCsv}>
-                            <Icons name="download" /> Export CSV
+                            <Icons name="download" /> Export Excel CSV
                           </button>
                         </div>
                       </div>
@@ -3673,7 +3843,7 @@ export default function Home() {
                     <div className="tablecard" style={{ padding: 14, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                       <input
                         type="search"
-                        placeholder="Search guest, ref, property…"
+                        placeholder="Search guest, ref, property, notes…"
                         value={ledgerQuery}
                         onChange={(e) => setLedgerQuery(e.target.value)}
                         style={{ minWidth: 200, flex: "1 1 200px" }}
@@ -3684,20 +3854,29 @@ export default function Home() {
                           <option key={pr.id} value={pr.id}>{pr.name}</option>
                         ))}
                       </select>
+                      <select value={ledgerType} onChange={(e) => setLedgerType(e.target.value)}>
+                        <option value="all">All categories</option>
+                        {Object.entries(LEDGER_TYPE_LABELS).map(([k, lbl]) => (
+                          <option key={k} value={k}>{lbl}</option>
+                        ))}
+                      </select>
                       <select value={ledgerStatus} onChange={(e) => setLedgerStatus(e.target.value)}>
                         <option value="all">All statuses</option>
                         <option value="paid">Paid</option>
                         <option value="pending_verification">Pending Verification</option>
+                        <option value="refunded">Refunded</option>
+                        <option value="cancelled_retained">Cancelled — Retained</option>
                       </select>
                       <input type="date" value={ledgerFrom} onChange={(e) => setLedgerFrom(e.target.value)} title="From date" />
                       <input type="date" value={ledgerTo} onChange={(e) => setLedgerTo(e.target.value)} title="To date" />
-                      {(ledgerQuery || ledgerProp !== "all" || ledgerStatus !== "all" || ledgerFrom || ledgerTo) && (
+                      {(ledgerQuery || ledgerProp !== "all" || ledgerType !== "all" || ledgerStatus !== "all" || ledgerFrom || ledgerTo) && (
                         <button
                           type="button"
                           className="secondary"
                           onClick={() => {
                             setLedgerQuery("");
                             setLedgerProp("all");
+                            setLedgerType("all");
                             setLedgerStatus("all");
                             setLedgerFrom("");
                             setLedgerTo("");
@@ -3716,11 +3895,13 @@ export default function Home() {
                             <th>Date</th>
                             <th>Guest / Payee</th>
                             <th>Property</th>
+                            <th>Category</th>
                             <th>Method</th>
-                            <th>Reference</th>
+                            <th>Reference #</th>
                             <th>Amount</th>
                             <th>Screenshot</th>
                             <th>Status</th>
+                            <th>Reason / Notes</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
@@ -3730,14 +3911,35 @@ export default function Home() {
                               ? data.bookings.find((bk) => bk.id === row.bookingId)
                               : undefined;
                             const shot = row.receiptImage || linked?.paymentReceipt || "";
+                            const signed = signedLedgerAmount(row);
+                            const stMeta = LEDGER_STATUS_META[row.status] || LEDGER_STATUS_META.paid;
                             return (
                               <tr key={row.id}>
-                                <td>{row.date}</td>
+                                <td style={{ whiteSpace: "nowrap" }}>{row.date}</td>
                                 <td><b>{row.guestName}</b></td>
                                 <td>{row.propertyName}</td>
+                                <td><span className="tag">{LEDGER_TYPE_LABELS[row.type] || row.type}</span></td>
                                 <td><span className="tag">{row.method}</span></td>
-                                <td style={{ fontFamily: "monospace", fontSize: 12 }}>{row.reference || "—"}</td>
-                                <td><b>{row.amount.toLocaleString()} {row.currency}</b></td>
+                                <td style={{ fontFamily: "monospace", fontSize: 12 }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                    <span>{row.reference || "—"}</span>
+                                    {shot && (
+                                      <button
+                                        type="button"
+                                        className="secondary"
+                                        disabled={scanningRowId === row.id}
+                                        style={{ padding: "2px 6px", fontSize: 11 }}
+                                        onClick={() => void scanLedgerRowRef(row, shot)}
+                                        title="Extract reference number from screenshot via OCR"
+                                      >
+                                        {scanningRowId === row.id ? "Scanning…" : row.reference ? "Re-scan" : "Scan Ref"}
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                <td style={{ whiteSpace: "nowrap", color: signed < 0 ? "#b42318" : "#0b7a4b" }}>
+                                  <b>{signed < 0 ? "-" : "+"}{Math.abs(signed).toLocaleString()} {row.currency}</b>
+                                </td>
                                 <td>
                                   {shot ? (
                                     <button
@@ -3766,45 +3968,92 @@ export default function Home() {
                                   <span
                                     className="tag"
                                     style={{
-                                      background: row.status === "paid" ? "#e8f8f0" : "#eef0ff",
-                                      color: row.status === "paid" ? "#0b7a4b" : "#3b42d6",
+                                      background: stMeta.bg,
+                                      color: stMeta.color,
+                                      whiteSpace: "nowrap",
                                     }}
                                   >
-                                    {row.status === "paid" ? "Paid" : "Pending Verification"}
+                                    {stMeta.label}
                                   </span>
                                 </td>
+                                <td style={{ maxWidth: 240, fontSize: 12 }}>
+                                  {row.notes ? (
+                                    <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{row.notes}</div>
+                                  ) : (
+                                    <span style={{ color: "#a1a1aa" }}>No note</span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="secondary"
+                                    style={{ padding: "2px 6px", fontSize: 11, marginTop: 4 }}
+                                    onClick={() =>
+                                      setLedgerActionModal({
+                                        row,
+                                        mode: "note",
+                                        notes: row.notes || "",
+                                        reasonCategory: row.reasonCategory || "",
+                                        reference: row.reference || "",
+                                        amount: String(Math.abs(row.amount)),
+                                        releaseBooking: false,
+                                      })
+                                    }
+                                  >
+                                    Edit Note
+                                  </button>
+                                </td>
                                 <td>
-                                  {linked ? (
-                                    <div className="smallactions">
+                                  <div className="smallactions" style={{ flexWrap: "wrap" }}>
+                                    {linked && (
                                       <button type="button" className="secondary" onClick={() => openB(linked)}>
                                         Booking
                                       </button>
-                                      {row.status === "pending_verification" && (
-                                        <button
-                                          type="button"
-                                          className="primary"
-                                          onClick={() => void confirmBookingPayment(linked)}
-                                        >
-                                          Confirm
-                                        </button>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      className="danger"
-                                      onClick={() => {
-                                        if (confirm("Delete this manual ledger entry?")) {
-                                          void save({
-                                            ...data,
-                                            ledger: (data.ledger || []).filter((x) => x.id !== row.id),
-                                          });
+                                    )}
+                                    {linked && row.status === "pending_verification" && (
+                                      <button
+                                        type="button"
+                                        className="primary"
+                                        onClick={() => void confirmBookingPayment(linked)}
+                                      >
+                                        Confirm
+                                      </button>
+                                    )}
+                                    {row.status === "paid" && (
+                                      <button
+                                        type="button"
+                                        className="secondary"
+                                        style={{ color: "#b42318" }}
+                                        onClick={() =>
+                                          setLedgerActionModal({
+                                            row,
+                                            mode: "refund",
+                                            notes: row.notes || "",
+                                            reasonCategory: row.reasonCategory || "",
+                                            reference: row.reference || "",
+                                            amount: String(Math.abs(row.amount)),
+                                            releaseBooking: Boolean(linked),
+                                          })
                                         }
-                                      }}
-                                    >
-                                      Delete
-                                    </button>
-                                  )}
+                                      >
+                                        Refund / Cancel
+                                      </button>
+                                    )}
+                                    {!linked && (
+                                      <button
+                                        type="button"
+                                        className="danger"
+                                        onClick={() => {
+                                          if (confirm("Delete this manual ledger entry?")) {
+                                            void save({
+                                              ...data,
+                                              ledger: (data.ledger || []).filter((x) => x.id !== row.id),
+                                            });
+                                          }
+                                        }}
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -5239,7 +5488,12 @@ export default function Home() {
                   currency: prop?.currency || data.paymentSettings?.currency || "EGP",
                   method: manualLedger.method.trim() || "Cash",
                   reference: manualLedger.reference.trim(),
-                  status: "paid",
+                  status:
+                    manualLedger.type === "refund"
+                      ? "refunded"
+                      : manualLedger.type === "forfeited_cancellation"
+                        ? "cancelled_retained"
+                        : "paid",
                   type: manualLedger.type,
                   date: manualLedger.date || today(),
                   createdAt: nowIso,
@@ -5307,8 +5561,11 @@ export default function Home() {
                     onChange={(e) => setManualLedger({ ...manualLedger, type: e.target.value as LedgerEntryType })}
                   >
                     <option value="manual_income">Manual Income</option>
-                    <option value="adjustment">Adjustment</option>
+                    <option value="booking_payment">Booking Payment</option>
+                    <option value="forfeited_cancellation">Cancelled (Funds Retained)</option>
                     <option value="refund">Refund (Deducted)</option>
+                    <option value="expense">Expense / Payout (Deducted)</option>
+                    <option value="adjustment">Adjustment</option>
                   </select>
                 </label>
                 <label>
@@ -5325,11 +5582,11 @@ export default function Home() {
                 <input
                   value={manualLedger.reference}
                   onChange={(e) => setManualLedger({ ...manualLedger, reference: e.target.value })}
-                  placeholder="Optional reference number"
+                  placeholder={manualScanning ? "Scanning screenshot…" : "Auto-detected from screenshot or enter manually"}
                 />
               </label>
               <label>
-                Transaction Screenshot (Optional)
+                Transaction Screenshot (Optional — auto-scans Ref #)
                 <input
                   type="file"
                   accept="image/*"
@@ -5339,22 +5596,225 @@ export default function Home() {
                     try {
                       const compressed = await compressReceiptFile(file);
                       setManualLedger((prev) => (prev ? { ...prev, receiptImage: compressed } : prev));
+                      setManualScanning(true);
+                      try {
+                        const ocr = await extractPaymentRefFromImage(compressed);
+                        if (ocr.ref) {
+                          setManualLedger((prev) =>
+                            prev ? { ...prev, reference: prev.reference.trim() || ocr.ref } : prev
+                          );
+                          setNotice(`Auto-detected Ref # ${ocr.ref} from screenshot.`);
+                          setTimeout(() => setNotice(""), 3500);
+                        }
+                      } finally {
+                        setManualScanning(false);
+                      }
                     } catch {
-                      // ignore
+                      setManualScanning(false);
                     }
                   }}
                 />
               </label>
               <label>
-                Notes
+                Reason / Accounting Notes
                 <textarea
                   value={manualLedger.notes}
                   onChange={(e) => setManualLedger({ ...manualLedger, notes: e.target.value })}
+                  placeholder="e.g. Refunded due to..., or Cancelled — funds retained because guest violated house rules..."
                 />
               </label>
               <div className="dialogfoot">
                 <button type="button" className="secondary" onClick={() => setManualLedger(null)}>Cancel</button>
-                <button className="primary" disabled={saving}>{saving ? "Saving…" : "Save Entry"}</button>
+                <button className="primary" disabled={saving || manualScanning}>
+                  {saving ? "Saving…" : manualScanning ? "Scanning Ref…" : "Save Entry"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {ledgerActionModal && (
+        <div className="backdrop" onClick={() => setLedgerActionModal(null)}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="dialoghead">
+              <h2>
+                {ledgerActionModal.mode === "note"
+                  ? "Edit Transaction Note & Ref #"
+                  : ledgerActionModal.mode === "refund"
+                    ? "Mark as Refunded"
+                    : "Cancelled — Funds Retained"}
+              </h2>
+              <button className="close" onClick={() => setLedgerActionModal(null)}>×</button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const { row, mode, notes, reasonCategory, reference, amount, releaseBooking } = ledgerActionModal;
+                if (mode !== "note" && !notes.trim()) {
+                  setError("Please enter the reason/note explaining why this transaction was refunded or retained.");
+                  return;
+                }
+                const curData = dataRef.current;
+                const nowIso = new Date().toISOString();
+                const parsedAmt = parseAmountNum(amount) || Math.abs(row.amount);
+                const nextStatus: LedgerStatus =
+                  mode === "refund"
+                    ? "refunded"
+                    : mode === "cancelled_retained"
+                      ? "cancelled_retained"
+                      : row.status;
+                const nextType: LedgerEntryType =
+                  mode === "refund"
+                    ? "refund"
+                    : mode === "cancelled_retained"
+                      ? "forfeited_cancellation"
+                      : row.type;
+
+                const updatedRow: LedgerEntry = {
+                  ...row,
+                  id: row.bookingId && row.id.startsWith("pending-") ? `ldg-${row.bookingId}` : row.id,
+                  status: nextStatus,
+                  type: nextType,
+                  amount: parsedAmt,
+                  reference: reference.trim(),
+                  reasonCategory: reasonCategory.trim() || undefined,
+                  notes: notes.trim(),
+                  updatedAt: nowIso,
+                };
+
+                const existingIdx = (curData.ledger || []).findIndex(
+                  (x) => x.id === row.id || x.id === updatedRow.id || (row.bookingId && x.bookingId === row.bookingId)
+                );
+                const nextLedger =
+                  existingIdx >= 0
+                    ? (curData.ledger || []).map((x, idx) => (idx === existingIdx ? updatedRow : x))
+                    : [updatedRow, ...(curData.ledger || [])];
+
+                let nextBookings = curData.bookings;
+                if (row.bookingId) {
+                  if (mode !== "note" && releaseBooking) {
+                    nextBookings = curData.bookings.filter((bk) => bk.id !== row.bookingId);
+                  } else {
+                    nextBookings = curData.bookings.map((bk) =>
+                      bk.id === row.bookingId
+                        ? { ...bk, paymentRef: reference.trim(), notes: notes.trim() }
+                        : bk
+                    );
+                  }
+                }
+
+                const ok = await save({ ...curData, ledger: nextLedger, bookings: nextBookings });
+                if (ok) {
+                  setLedgerActionModal(null);
+                  setNotice(
+                    mode === "note"
+                      ? "Transaction note & reference updated."
+                      : mode === "refund"
+                        ? "Transaction marked as Refunded in Ledger."
+                        : "Transaction recorded as Cancelled (Funds Retained)."
+                  );
+                  setTimeout(() => setNotice(""), 4000);
+                }
+              }}
+            >
+              <div className="info">
+                <b>{ledgerActionModal.row.guestName}</b> · {ledgerActionModal.row.propertyName} ({ledgerActionModal.row.date})
+              </div>
+              {ledgerActionModal.mode !== "note" && (
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className={ledgerActionModal.mode === "refund" ? "primary" : "secondary"}
+                    onClick={() => setLedgerActionModal({ ...ledgerActionModal, mode: "refund" })}
+                  >
+                    Refunded (Money Returned)
+                  </button>
+                  <button
+                    type="button"
+                    className={ledgerActionModal.mode === "cancelled_retained" ? "primary" : "secondary"}
+                    onClick={() => setLedgerActionModal({ ...ledgerActionModal, mode: "cancelled_retained" })}
+                  >
+                    Cancelled (Funds Retained)
+                  </button>
+                </div>
+              )}
+              <div className="grid2">
+                <label>
+                  Reference #
+                  <input
+                    value={ledgerActionModal.reference}
+                    onChange={(e) => setLedgerActionModal({ ...ledgerActionModal, reference: e.target.value })}
+                    placeholder="Transfer reference"
+                  />
+                </label>
+                {ledgerActionModal.mode !== "note" && (
+                  <label>
+                    Amount ({ledgerActionModal.row.currency})
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={ledgerActionModal.amount}
+                      onChange={(e) => setLedgerActionModal({ ...ledgerActionModal, amount: e.target.value })}
+                    />
+                  </label>
+                )}
+              </div>
+              {ledgerActionModal.mode !== "note" && (
+                <label>
+                  Quick Reason Preset
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) return;
+                      setLedgerActionModal({
+                        ...ledgerActionModal,
+                        reasonCategory: val,
+                        notes: ledgerActionModal.notes ? `${val} — ${ledgerActionModal.notes}` : val,
+                      });
+                    }}
+                  >
+                    <option value="">-- Select a common reason (optional) --</option>
+                    {(ledgerActionModal.mode === "refund" ? REFUND_REASON_PRESETS : RETAINED_REASON_PRESETS).map((preset) => (
+                      <option key={preset} value={preset}>{preset}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <label>
+                {ledgerActionModal.mode === "note"
+                  ? "Accounting Note / Reason"
+                  : ledgerActionModal.mode === "refund"
+                    ? "Refund Reason / Note *"
+                    : "Cancellation & Rule Violation Reason *"}
+                <textarea
+                  rows={3}
+                  required={ledgerActionModal.mode !== "note"}
+                  value={ledgerActionModal.notes}
+                  onChange={(e) => setLedgerActionModal({ ...ledgerActionModal, notes: e.target.value })}
+                  placeholder={
+                    ledgerActionModal.mode === "refund"
+                      ? "Explain why this payment was refunded..."
+                      : ledgerActionModal.mode === "cancelled_retained"
+                        ? "Explain which rule/policy was violated and why funds were retained..."
+                        : "Add accounting note..."
+                  }
+                />
+              </label>
+              {ledgerActionModal.mode !== "note" && ledgerActionModal.row.bookingId && (
+                <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8, fontSize: 13 }}>
+                  <input
+                    type="checkbox"
+                    checked={ledgerActionModal.releaseBooking}
+                    onChange={(e) => setLedgerActionModal({ ...ledgerActionModal, releaseBooking: e.target.checked })}
+                    style={{ width: "auto" }}
+                  />
+                  Also remove/cancel linked reservation from Calendar so dates become available
+                </label>
+              )}
+              <div className="dialogfoot">
+                <button type="button" className="secondary" onClick={() => setLedgerActionModal(null)}>Cancel</button>
+                <button className="primary" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
               </div>
             </form>
           </div>

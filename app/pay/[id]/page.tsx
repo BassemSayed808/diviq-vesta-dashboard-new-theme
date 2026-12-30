@@ -8,6 +8,7 @@ import {
   type PublicBookingBundle,
   updatePublicBooking,
 } from "../../../lib/guest-store";
+import { extractPaymentRefFromImage } from "../../../lib/receipt-ocr";
 
 async function compressImageToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -45,6 +46,8 @@ export default function GuestPaymentLinkPage() {
   const [copied, setCopied] = useState("");
   const [receiptPreview, setReceiptPreview] = useState("");
   const [paymentRef, setPaymentRef] = useState("");
+  const [scanningRef, setScanningRef] = useState(false);
+  const [ocrHint, setOcrHint] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -82,6 +85,21 @@ export default function GuestPaymentLinkPage() {
       const dataUrl = await compressImageToDataUrl(file);
       setReceiptPreview(dataUrl);
       setMsg("");
+      setOcrHint("");
+      setScanningRef(true);
+      try {
+        const res = await extractPaymentRefFromImage(dataUrl);
+        if (res.ref) {
+          setPaymentRef((prev) => prev.trim() || res.ref);
+          setOcrHint(`Auto-detected Ref: ${res.ref} (please verify)`);
+        } else {
+          setOcrHint("Could not auto-detect reference number — you can enter it manually.");
+        }
+      } catch {
+        setOcrHint("Could not auto-detect reference number — you can enter it manually.");
+      } finally {
+        setScanningRef(false);
+      }
     } catch {
       setMsg("Please select a valid image file (PNG/JPG).");
     }
@@ -378,17 +396,34 @@ export default function GuestPaymentLinkPage() {
                 type="text"
                 value={paymentRef}
                 onChange={(e) => setPaymentRef(e.target.value)}
-                placeholder="Optional: Transfer reference or sender name"
+                placeholder="Transfer reference number (auto-detected from screenshot)"
                 style={{
                   width: "100%",
                   padding: "9px 11px",
                   borderRadius: 8,
                   border: "1px solid #d4d4d8",
                   fontSize: 13,
-                  marginBottom: 12,
+                  marginBottom: scanningRef || ocrHint ? 6 : 12,
                   boxSizing: "border-box",
                 }}
               />
+              {scanningRef && (
+                <div style={{ fontSize: 12, color: "#3b42d6", marginBottom: 10, fontWeight: 600 }}>
+                  Scanning screenshot for reference number…
+                </div>
+              )}
+              {!scanningRef && ocrHint && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: ocrHint.startsWith("Auto-detected") ? "#0b7a4b" : "#64646d",
+                    marginBottom: 10,
+                    fontWeight: 600,
+                  }}
+                >
+                  {ocrHint}
+                </div>
+              )}
 
               <button
                 type="submit"
